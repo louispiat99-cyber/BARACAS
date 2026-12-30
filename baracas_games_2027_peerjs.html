@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Baracas Games 2027 — PeerJS Écran Géant, Régie & Jeux Mobiles</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            night: '#060812',
+            midnight: '#0c1226',
+            gold: '#f5c85b',
+            cyanx: '#22d3ee',
+            purplex: '#a855f7',
+            magentax: '#ec4899',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    html, body {
+      background-color: #060812;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .min-h-dvh { min-height: 100dvh; }
+    .h-dvh { height: 100dvh; }
+    .bg-nye {
+      background:
+        radial-gradient(circle at 12% 18%, rgba(168, 85, 247, 0.20), transparent 40%),
+        radial-gradient(circle at 88% 12%, rgba(34, 211, 238, 0.16), transparent 38%),
+        radial-gradient(circle at 50% 92%, rgba(245, 200, 91, 0.14), transparent 42%),
+        radial-gradient(circle at 80% 75%, rgba(236, 72, 153, 0.11), transparent 35%),
+        linear-gradient(180deg, #060812 0%, #0c1226 100%);
+    }
+    .glass {
+      background: rgba(12, 18, 38, 0.80);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .glass-gold {
+      background: linear-gradient(135deg, rgba(245, 200, 91, 0.24), rgba(12, 18, 38, 0.90));
+      border: 1px solid rgba(245, 200, 91, 0.55);
+      box-shadow: 0 0 32px rgba(245, 200, 91, 0.18);
+    }
+    .glow-gold { box-shadow: 0 0 24px rgba(245, 200, 91, 0.35); }
+    .glow-cyan { box-shadow: 0 0 24px rgba(34, 211, 238, 0.30); }
+    .glow-purple { box-shadow: 0 0 24px rgba(168, 85, 247, 0.32); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.20); border-radius: 9999px; }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.88) translateY(14px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    @keyframes deltaFade {
+      0% { transform: translateY(0) scale(0.9); opacity: 0; }
+      15% { transform: translateY(-6px) scale(1.12); opacity: 1; }
+      80% { transform: translateY(-16px) scale(1); opacity: 1; }
+      100% { transform: translateY(-28px) scale(0.95); opacity: 0; }
+    }
+    @keyframes spin3d {
+      0% { transform: rotateY(0deg); }
+      100% { transform: rotateY(360deg); }
+    }
+    @keyframes buzzPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239,68,68,0.65); }
+      50% { transform: scale(1.03); box-shadow: 0 0 0 26px rgba(239,68,68,0); }
+    }
+    .animate-float { animation: floatSlow 3.2s ease-in-out infinite; }
+    .animate-pop { animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .animate-delta { animation: deltaFade 3s ease-out forwards; }
+    .animate-buzz { animation: buzzPulse 1.5s ease-in-out infinite; }
+    .trophy-3d-wrap { perspective: 900px; }
+    .trophy-3d { transform-style: preserve-3d; animation: spin3d 7s linear infinite; }
+    .btn-tap { transition: transform 0.1s ease, filter 0.15s ease; }
+    .btn-tap:active { transform: scale(0.95); }
+    .no-select { user-select: none; -webkit-user-select: none; }
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 55;
+    }
+  </style>
+</head>
+<body class="bg-nye min-h-dvh text-slate-100 selection:bg-amber-400/30">
+  <!-- Canvas plein écran : confettis, feux d'artifice & réactions emoji flottantes -->
+  <canvas id="fxCanvas"></canvas>
+
+  <!-- Toasts -->
+  <div id="toastContainer" class="fixed top-3 right-3 z-[80] flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm w-full px-2 sm:px-0"></div>
+
+  <!-- Modale universelle (sans alert/confirm) -->
+  <div id="modalOverlay" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="glass rounded-3xl max-w-md w-full p-6 border border-white/15 shadow-2xl animate-pop max-h-[90dvh] overflow-y-auto">
+      <h3 id="modalTitle" class="font-display text-xl font-bold text-white mb-2"></h3>
+      <div id="modalContent" class="text-slate-300 text-sm mb-5"></div>
+      <div id="modalActions" class="flex justify-end gap-2.5 flex-wrap"></div>
+    </div>
+  </div>
+
+  <!-- Conteneur principal -->
+  <div id="app" class="min-h-dvh flex flex-col relative z-10"></div>
+
+  <!-- ======================================================================
+       1. GÉNÉRATEUR QR CODE ISO/IEC 18004 (JS PUR -> SVG, QUIET ZONE 4)
+       Reed-Solomon GF(256), Versions 1..10, ECC L, Mask 0, BCH format info
+       ====================================================================== -->
+  <script>
+    const MiniQR = (() => {
+      const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x; LOG[x] = i;
+        x <<= 1; if (x & 256) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+      const mul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+      function rsPoly(ecLen) {
+        let p = [1];
+        for (let i = 0; i < ecLen; i++) {
+          const next = new Array(p.length + 1).fill(0);
+          for (let j = 0; j < p.length; j++) {
+            next[j] ^= p[j];
+            next[j + 1] ^= mul(p[j], EXP[i]);
+          }
+          p = next;
+        }
+        return p;
+      }
+      function rsEncode(data, ecLen) {
+        const gen = rsPoly(ecLen);
+        const res = new Uint8Array(ecLen);
+        for (let i = 0; i < data.length; i++) {
+          const f = data[i] ^ res[0];
+          res.copyWithin(0, 1);
+          res[ecLen - 1] = 0;
+          for (let j = 0; j < ecLen; j++) res[j] ^= mul(gen[j + 1], f);
+        }
+        return res;
+      }
+
+      const VERSIONS = [
+        null,
+        { cap: 19, ec: 7, blocks: 1, align: [] },
+        { cap: 34, ec: 10, blocks: 1, align: [6, 18] },
+        { cap: 55, ec: 15, blocks: 1, align: [6, 22] },
+        { cap: 80, ec: 20, blocks: 1, align: [6, 26] },
+        { cap: 108, ec: 26, blocks: 1, align: [6, 30] },
+        { cap: 136, ec: 18, blocks: 2, align: [6, 34] },
+        { cap: 156, ec: 20, blocks: 2, align: [6, 22, 38] },
+        { cap: 194, ec: 24, blocks: 2, align: [6, 24, 42] },
+        { cap: 232, ec: 30, blocks: 2, align: [6, 26, 46] },
+        { cap: 274, ec: 18, blocks: 4, align: [6, 28, 50] }
+      ];
+
+      // BCH(18, 6) pour Version Info (ver >= 7)
+      function versionInfoBits(ver) {
+        let d = ver << 12;
+        const g = 0x1f25;
+        for (let i = 17; i >= 12; i--) {
+          if (d & (1 << i)) d ^= g << (i - 12);
+        }
+        return (ver << 12) | d;
+      }
+
+      function buildMatrix(text) {
+        const bytes = new TextEncoder().encode(text);
+        let ver = 1;
+        while (ver < VERSIONS.length) {
+          const headerLen = ver < 10 ? 2 : 3;
+          if (bytes.length + headerLen <= VERSIONS[ver].cap) break;
+          ver++;
+        }
+        if (ver >= VERSIONS.length) ver = VERSIONS.length - 1;
+        const info = VERSIONS[ver];
+        const size = ver * 4 + 17;
+
+        const bits = [];
+        const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+        pushBits(0b0100, 4);
+        pushBits(bytes.length, ver < 10 ? 8 : 16);
+        for (const b of bytes) pushBits(b, 8);
+        const maxBits = info.cap * 8;
+        pushBits(0, Math.min(4, maxBits - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        const dataBytes = new Uint8Array(info.cap);
+        for (let i = 0; i < bits.length / 8 && i < info.cap; i++) {
+          let v = 0;
+          for (let j = 0; j < 8; j++) v = (v << 1) | bits[i * 8 + j];
+          dataBytes[i] = v;
+        }
+        let padToggle = 0;
+        for (let i = Math.ceil(bits.length / 8); i < info.cap; i++) {
+          dataBytes[i] = padToggle ? 0x11 : 0xec;
+          padToggle ^= 1;
+        }
+
+        const blockSize = Math.floor(info.cap / info.blocks);
+        const extraBlocks = info.cap % info.blocks;
+        const dBlocks = [], eBlocks = [];
+        let offset = 0;
+        for (let b = 0; b < info.blocks; b++) {
+          const len = blockSize + (b >= info.blocks - extraBlocks ? 1 : 0);
+          const slice = dataBytes.slice(offset, offset + len);
+          offset += len;
+          dBlocks.push(slice);
+          eBlocks.push(rsEncode(slice, info.ec));
+        }
+
+        const interleaved = [];
+        const maxD = blockSize + (extraBlocks > 0 ? 1 : 0);
+        for (let i = 0; i < maxD; i++) for (const bl of dBlocks) if (i < bl.length) interleaved.push(bl[i]);
+        for (let i = 0; i < info.ec; i++) for (const bl of eBlocks) interleaved.push(bl[i]);
+
+        const mat = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+        const res = Array.from({ length: size }, () => new Uint8Array(size));
+        const setFunc = (r, c, v) => {
+          if (r < 0 || c < 0 || r >= size || c >= size) return;
+          mat[r][c] = v ? 1 : 0; res[r][c] = 1;
+        };
+
+        const drawFinder = (r0, c0) => {
+          for (let dr = -1; dr <= 7; dr++) {
+            for (let dc = -1; dc <= 7; dc++) {
+              const r = r0 + dr, c = c0 + dc;
+              if (r < 0 || c < 0 || r >= size || c >= size) continue;
+              const inSquare = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+              const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+              const inCenter = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+              setFunc(r, c, inSquare && (onBorder || inCenter));
+            }
+          }
+        };
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+
+        for (let i = 8; i < size - 8; i++) {
+          if (!res[6][i]) setFunc(6, i, i % 2 === 0);
+          if (!res[i][6]) setFunc(i, 6, i % 2 === 0);
+        }
+
+        const al = info.align;
+        for (let i = 0; i < al.length; i++) {
+          for (let j = 0; j < al.length; j++) {
+            const cr = al[i], cc = al[j];
+            if (res[cr][cc]) continue;
+            for (let dr = -2; dr <= 2; dr++) {
+              for (let dc = -2; dc <= 2; dc++) {
+                setFunc(cr + dr, cc + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+              }
+            }
+          }
+        }
+
+        setFunc(4 * ver + 9, 8, 1);
+
+        for (let i = 0; i < 9; i++) {
+          if (!res[8][i]) { res[8][i] = 1; mat[8][i] = 0; }
+          if (!res[i][8]) { res[i][8] = 1; mat[i][8] = 0; }
+        }
+        for (let i = 0; i < 8; i++) {
+          if (!res[8][size - 1 - i]) { res[8][size - 1 - i] = 1; mat[8][size - 1 - i] = 0; }
+          if (!res[size - 1 - i][8]) { res[size - 1 - i][8] = 1; mat[size - 1 - i][8] = 0; }
+        }
+
+        if (ver >= 7) {
+          const vb = versionInfoBits(ver);
+          for (let i = 0; i < 18; i++) {
+            const bit = (vb >> i) & 1;
+            const r = Math.floor(i / 3), c = size - 11 + (i % 3);
+            setFunc(r, c, bit);
+            setFunc(c, r, bit);
+          }
+        }
+
+        const stream = [];
+        for (const byte of interleaved) for (let i = 7; i >= 0; i--) stream.push((byte >> i) & 1);
+        let bitIdx = 0, upward = true;
+        for (let col = size - 1; col > 0; col -= 2) {
+          if (col === 6) col--;
+          for (let step = 0; step < size; step++) {
+            const r = upward ? size - 1 - step : step;
+            for (let dc = 0; dc < 2; dc++) {
+              const c = col - dc;
+              if (res[r][c]) continue;
+              const rawBit = bitIdx < stream.length ? stream[bitIdx++] : 0;
+              mat[r][c] = rawBit ^ ((r + c) % 2 === 0 ? 1 : 0);
+            }
+          }
+          upward = !upward;
+        }
+
+        // Format info ECC L (01) + Mask 0 (000) -> 0x77c4
+        const fmt = 0x77c4;
+        const fBit = (i) => (fmt >> i) & 1;
+        for (let i = 0; i <= 5; i++) mat[8][i] = fBit(14 - i);
+        mat[8][7] = fBit(8); mat[8][8] = fBit(7); mat[7][8] = fBit(6);
+        for (let i = 0; i <= 5; i++) mat[5 - i][8] = fBit(5 - i);
+        for (let i = 0; i <= 7; i++) mat[8][size - 1 - i] = fBit(i);
+        for (let i = 0; i <= 6; i++) mat[size - 1 - i][8] = fBit(14 - i);
+
+        return mat;
+      }
+
+      function toSVG(text, pixelSize = 220, margin = 4) {
+        try {
+          const mat = buildMatrix(text);
+          const n = mat.length;
+          const total = n + margin * 2;
+          let paths = '';
+          for (let r = 0; r < n; r++) {
+            for (let c = 0; c < n; c++) {
+              if (mat[r][c] === 1) paths += `M${c + margin},${r + margin}h1v1h-1z`;
+            }
+          }
+          return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${pixelSize}" height="${pixelSize}" style="shape-rendering:crispEdges;display:block;border-radius:10px;background:#ffffff;">
+            <rect width="${total}" height="${total}" fill="#ffffff"/>
+            <path d="${paths}" fill="#0a0e1f"/>
+          </svg>`;
+        } catch (e) {
+          return `<div class="p-4 bg-white text-slate-900 rounded-xl text-xs font-bold text-center">QR indisponible</div>`;
+        }
+      }
+      return { toSVG };
+    })();
+  </script>
+
+  <!-- ======================================================================
+       2. DONNÉES DES 6 JEUX (66+ QUIZ, 36 QUI EST LE PLUS, 26 AU PLUS PRÈS,
+          25 PAIRES IMPOSTEUR, 10 CASES ROULETTE)
+       ====================================================================== -->
+  <script>
+    const DEFAULT_GAMES = [
+      { id: 'mk', name: 'Mario Kart (Switch)', icon: '🏎️', tag: 'Course' },
+      { id: 'bp', name: 'Beer Pong', icon: '🥤', tag: 'Équipes' },
+      { id: 'f7', name: 'Flip Seven', icon: '7️⃣', tag: 'Cartes' },
+      { id: 'perudo', name: 'Perudo (Dés)', icon: '🎲', tag: 'Bluff' },
+      { id: 'quiz', name: 'Baracas Quiz', icon: '🧠', tag: 'Kahoot' },
+      { id: 'buzzer', name: 'Le Buzzer', icon: '🚨', tag: 'Blind Test' },
+      { id: 'whos', name: 'Qui est le plus… ?', icon: '😂', tag: 'Vote' },
+      { id: 'closest', name: 'Au Plus Près', icon: '🎯', tag: 'Estimation' },
+      { id: 'impostor', name: "L'Imposteur", icon: '🕵️', tag: 'Undercover' },
+      { id: 'wheel', name: 'Roulette Gages', icon: '🎡', tag: 'Bonus' },
+      { id: '421', name: '421', icon: '🎲', tag: 'Dés' },
+      { id: 'cdc', name: 'Cul de Chouette', icon: '🦉', tag: 'Dés' },
+    ];
+
+    const QUIZ_THEMES = [
+      'Culture G',
+      'Cinéma & Séries',
+      'Musique 2000-2020',
+      'Sport & Jeux Vidéo',
+      'Insolite & Fun',
+      'Spécial Nouvel An & Soirée',
+      'Questions Perso'
+    ];
+
+    const BUILTIN_QUIZ = [
+      // Culture G (11)
+      { id: 'cg1', theme: QUIZ_THEMES[0], q: "Combien de couleurs composent l'arc-en-ciel traditionnel ?", a: ['5', '6', '7', '8'], c: 2 },
+      { id: 'cg2', theme: QUIZ_THEMES[0], q: "Quel est l'animal terrestre le plus rapide du monde ?", a: ['Le lion', 'Le guépard', 'Le léopard', 'La gazelle'], c: 1 },
+      { id: 'cg3', theme: QUIZ_THEMES[0], q: "Combien de cœurs possède une pieuvre ?", a: ['1', '2', '3', '4'], c: 2 },
+      { id: 'cg4', theme: QUIZ_THEMES[0], q: "Quel métal est liquide à température ambiante ?", a: ['Le gallium', 'Le mercure', 'Le zinc', 'Le plomb'], c: 1 },
+      { id: 'cg5', theme: QUIZ_THEMES[0], q: "Quelle est la capitale de l'Australie ?", a: ['Sydney', 'Melbourne', 'Canberra', 'Perth'], c: 2 },
+      { id: 'cg6', theme: QUIZ_THEMES[0], q: "Quel est le plus grand océan de la Terre ?", a: ['Atlantique', 'Indien', 'Pacifique', 'Arctique'], c: 2 },
+      { id: 'cg7', theme: QUIZ_THEMES[0], q: "Combien d'os compte un squelette humain adulte ?", a: ['186', '206', '226', '246'], c: 1 },
+      { id: 'cg8', theme: QUIZ_THEMES[0], q: "Quel est le symbole chimique de l'or ?", a: ['Ag', 'Au', 'Fe', 'Or'], c: 1 },
+      { id: 'cg9', theme: QUIZ_THEMES[0], q: "Quelle planète est la plus proche du Soleil ?", a: ['Vénus', 'Mercure', 'Mars', 'Terre'], c: 1 },
+      { id: 'cg10', theme: QUIZ_THEMES[0], q: "Dans quel pays se trouve le Machu Picchu ?", a: ['Chili', 'Bolivie', 'Pérou', 'Colombie'], c: 2 },
+      { id: 'cg11', theme: QUIZ_THEMES[0], q: "Combien de cases compte un échiquier classique ?", a: ['48', '56', '64', '81'], c: 2 },
+
+      // Cinéma & Séries (11)
+      { id: 'cp1', theme: QUIZ_THEMES[1], q: "Dans « Star Wars », qui est le père de Luke Skywalker ?", a: ['Obi-Wan', 'Dark Vador', 'Yoda', 'Han Solo'], c: 1 },
+      { id: 'cp2', theme: QUIZ_THEMES[1], q: "Quel est le prénom du héros de « Breaking Bad » ?", a: ['Jesse', 'Hank', 'Walter', 'Saul'], c: 2 },
+      { id: 'cp3', theme: QUIZ_THEMES[1], q: "Dans « Harry Potter », quelle maison a un blaireau pour emblème ?", a: ['Gryffondor', 'Poufsouffle', 'Serdaigle', 'Serpentard'], c: 1 },
+      { id: 'cp4', theme: QUIZ_THEMES[1], q: "Qui a réalisé le film « Titanic » (1997) ?", a: ['Spielberg', 'James Cameron', 'Ridley Scott', 'Nolan'], c: 1 },
+      { id: 'cp5', theme: QUIZ_THEMES[1], q: "Dans « Le Roi Lion », comment s'appelle le père de Simba ?", a: ['Scar', 'Mufasa', 'Rafiki', 'Zazu'], c: 1 },
+      { id: 'cp6', theme: QUIZ_THEMES[1], q: "Quelle ville fictive abrite les aventures de Batman ?", a: ['Metropolis', 'Star City', 'Gotham City', 'Central City'], c: 2 },
+      { id: 'cp7', theme: QUIZ_THEMES[1], q: "Dans « Friends », comment s'appelle le café où ils se retrouvent ?", a: ['MacLaren’s', 'Central Perk', 'Monk’s', 'Café Nervosa'], c: 1 },
+      { id: 'cp8', theme: QUIZ_THEMES[1], q: "Quel est le métier d'Indiana Jones ?", a: ['Détective', 'Archéologue', 'Pilote', 'Journaliste'], c: 1 },
+      { id: 'cp9', theme: QUIZ_THEMES[1], q: "Dans « Matrix », quelle pilule choisit Neo ?", a: ['La bleue', 'La verte', 'La rouge', 'La jaune'], c: 2 },
+      { id: 'cp10', theme: QUIZ_THEMES[1], q: "Quel studio a créé « Le Voyage de Chihiro » ?", a: ['Pixar', 'DreamWorks', 'Studio Ghibli', 'Illumination'], c: 2 },
+      { id: 'cp11', theme: QUIZ_THEMES[1], q: "Dans « Le Seigneur des Anneaux », qui porte l'Anneau ?", a: ['Sam', 'Aragorn', 'Frodon', 'Legolas'], c: 2 },
+
+      // Musique 2000-2020 (11)
+      { id: 'mu1', theme: QUIZ_THEMES[2], q: "Quel duo français de musique électronique est célèbre pour ses casques ?", a: ['Air', 'Justice', 'Daft Punk', 'Phoenix'], c: 2 },
+      { id: 'mu2', theme: QUIZ_THEMES[2], q: "Qui interprète le tube « Formidable » (2013) ?", a: ['Orelsan', 'Stromae', 'Gims', 'Vianney'], c: 1 },
+      { id: 'mu3', theme: QUIZ_THEMES[2], q: "Quel groupe britannique a chanté « Bohemian Rhapsody » ?", a: ['The Beatles', 'Queen', 'Oasis', 'Pink Floyd'], c: 1 },
+      { id: 'mu4', theme: QUIZ_THEMES[2], q: "Quel rappeur marseillais a chanté « Bande organisée » ?", a: ['Booba', 'Jul', 'Ninho', 'Damso'], c: 1 },
+      { id: 'mu5', theme: QUIZ_THEMES[2], q: "Qui a sorti le hit « Get Lucky » avec Daft Punk ?", a: ['The Weeknd', 'Pharrell Williams', 'Bruno Mars', 'Usher'], c: 1 },
+      { id: 'mu6', theme: QUIZ_THEMES[2], q: "Quel chanteur est surnommé le « King of Pop » ?", a: ['Prince', 'Elvis', 'Michael Jackson', 'Stevie Wonder'], c: 2 },
+      { id: 'mu7', theme: QUIZ_THEMES[2], q: "Combien de cordes possède une guitare classique standard ?", a: ['4', '5', '6', '7'], c: 2 },
+      { id: 'mu8', theme: QUIZ_THEMES[2], q: "Quel instrument possède 88 touches sur son modèle standard ?", a: ['L’accordéon', 'Le piano', 'La harpe', 'Le clavecin'], c: 1 },
+      { id: 'mu9', theme: QUIZ_THEMES[2], q: "De quel pays est originaire le groupe ABBA ?", a: ['Norvège', 'Finlande', 'Suède', 'Danemark'], c: 2 },
+      { id: 'mu10', theme: QUIZ_THEMES[2], q: "Qui chante « Alors on danse » ?", a: ['David Guetta', 'Stromae', 'Maître Gims', 'Soprano'], c: 1 },
+      { id: 'mu11', theme: QUIZ_THEMES[2], q: "Quelle ville anglaise est associée aux Beatles ?", a: ['Londres', 'Manchester', 'Liverpool', 'Dublin'], c: 2 },
+
+      // Sport & Jeux Vidéo (11)
+      { id: 'jv1', theme: QUIZ_THEMES[3], q: "Quel était le tout premier métier de Mario ?", a: ['Plombier', 'Charpentier', 'Boulanger', 'Cuisinier'], c: 1 },
+      { id: 'jv2', theme: QUIZ_THEMES[3], q: "Quel objet dans Mario Kart cible automatiquement le premier ?", a: ['Carapace verte', 'Éclair', 'Carapace bleue', 'Étoile'], c: 2 },
+      { id: 'jv3', theme: QUIZ_THEMES[3], q: "Comment s'appelle le héros vert de « The Legend of Zelda » ?", a: ['Zelda', 'Link', 'Ganon', 'Epona'], c: 1 },
+      { id: 'jv4', theme: QUIZ_THEMES[3], q: "En quelle année est sortie la Nintendo Switch ?", a: ['2015', '2016', '2017', '2018'], c: 2 },
+      { id: 'jv5', theme: QUIZ_THEMES[3], q: "Quel est le circuit final légendaire de Mario Kart ?", a: ['Montagne Choco', 'Route Arc-en-Ciel', 'Château Bowser', 'Prairie Meuh Meuh'], c: 1 },
+      { id: 'jv6', theme: QUIZ_THEMES[3], q: "En quelle année la France a-t-elle gagné sa 2e Coupe du Monde de foot ?", a: ['2014', '2016', '2018', '2022'], c: 2 },
+      { id: 'jv7', theme: QUIZ_THEMES[3], q: "Combien de joueurs par équipe sur un terrain de basket ?", a: ['4', '5', '6', '7'], c: 1 },
+      { id: 'jv8', theme: QUIZ_THEMES[3], q: "Quel jeu vidéo est le plus vendu de tous les temps ?", a: ['Tetris', 'Minecraft', 'GTA V', 'Wii Sports'], c: 1 },
+      { id: 'jv9', theme: QUIZ_THEMES[3], q: "Quel Pokémon porte le numéro 0025 ?", a: ['Bulbizarre', 'Salamèche', 'Pikachu', 'Ronflex'], c: 2 },
+      { id: 'jv10', theme: QUIZ_THEMES[3], q: "Comment s'appelle le dinosaure vert ami de Mario ?", a: ['Birdo', 'Bowser', 'Yoshi', 'Toad'], c: 2 },
+      { id: 'jv11', theme: QUIZ_THEMES[3], q: "Combien de sets faut-il gagner pour remporter Roland-Garros (hommes) ?", a: ['2', '3', '4', '5'], c: 1 },
+
+      // Insolite & Fun (11)
+      { id: 'in1', theme: QUIZ_THEMES[4], q: "Combien de dents a une limace en moyenne ?", a: ['0', 'Environ 100', 'Plus de 20 000', '12'], c: 2 },
+      { id: 'in2', theme: QUIZ_THEMES[4], q: "Quel fruit est officiellement une baie ?", a: ['La fraise', 'La banane', 'La framboise', 'La mûre'], c: 1 },
+      { id: 'in3', theme: QUIZ_THEMES[4], q: "Combien de temps dure le hoquet le plus long jamais enregistré ?", a: ['3 jours', '6 mois', '68 ans', '2 ans'], c: 2 },
+      { id: 'in4', theme: QUIZ_THEMES[4], q: "Quel pays a le plus grand nombre de lacs au monde ?", a: ['Finlande', 'Canada', 'Russie', 'Suède'], c: 1 },
+      { id: 'in5', theme: QUIZ_THEMES[4], q: "Quelle est la phobie des canards qui vous regardent ?", a: ['Anatidaephobie', 'Ornithophobie', 'Canardophobie', 'Aquaphobie'], c: 0 },
+      { id: 'in6', theme: QUIZ_THEMES[4], q: "Un groupe de flamants roses s'appelle en anglais un… ?", a: ['Squad', 'Flamboyance', 'Party', 'Pinky'], c: 1 },
+      { id: 'in7', theme: QUIZ_THEMES[4], q: "Quel animal ne peut pas sauter ?", a: ['Le rhinocéros', 'L’éléphant', 'L’hippopotame', 'La girafe'], c: 1 },
+      { id: 'in8', theme: QUIZ_THEMES[4], q: "Quel est le nom du point sur un « i » ou un « j » ?", a: ['Le dot', 'Le tittle', 'Le pico', 'Le pointet'], c: 1 },
+      { id: 'in9', theme: QUIZ_THEMES[4], q: "Combien d'heures par jour dort un koala en moyenne ?", a: ['8 h', '12 h', '18 à 22 h', '6 h'], c: 2 },
+      { id: 'in10', theme: QUIZ_THEMES[4], q: "Quelle est la durée de vie moyenne d'un moustique mâle ?", a: ['1 semaine', '1 mois', '6 mois', '1 an'], c: 0 },
+      { id: 'in11', theme: QUIZ_THEMES[4], q: "Quel animal a des empreintes digitales presque identiques aux humains ?", a: ['Le chien', 'Le koala', 'Le dauphin', 'Le perroquet'], c: 1 },
+
+      // Spécial Nouvel An & Soirée (11)
+      { id: 'ny1', theme: QUIZ_THEMES[5], q: "De quelle région française vient officiellement le Champagne ?", a: ['Bourgogne', 'Champagne', 'Alsace', 'Loire'], c: 1 },
+      { id: 'ny2', theme: QUIZ_THEMES[5], q: "Quel saint est célébré le 31 décembre ?", a: ['Nicolas', 'Sylvestre', 'Laurent', 'Martin'], c: 1 },
+      { id: 'ny3', theme: QUIZ_THEMES[5], q: "En Espagne, que mange-t-on à chaque coup de minuit ?", a: ['12 olives', '12 grains de raisin', '12 amandes', '12 bonbons'], c: 1 },
+      { id: 'ny4', theme: QUIZ_THEMES[5], q: "Quelle avenue parisienne accueille le feu d'artifice du 31 ?", a: ['Rue de Rivoli', 'Champs-Élysées', 'Montmartre', 'Haussmann'], c: 1 },
+      { id: 'ny5', theme: QUIZ_THEMES[5], q: "Combien de gobelets par équipe dans une partie classique de Beer Pong ?", a: ['6', '8', '10', '12'], c: 2 },
+      { id: 'ny6', theme: QUIZ_THEMES[5], q: "Au Perudo, comment appelle-t-on le dé « 1 » qui sert de joker ?", a: ['Le Loco', 'Le Paco', 'Le Dudo', 'Le Calza'], c: 1 },
+      { id: 'ny7', theme: QUIZ_THEMES[5], q: "Quel fromage est traditionnellement utilisé pour une raclette ?", a: ['Comté', 'Raclette', 'Camembert', 'Brie'], c: 1 },
+      { id: 'ny8', theme: QUIZ_THEMES[5], q: "Quel pays célèbre le premier l'an 2027 grâce aux fuseaux horaires ?", a: ['Kiribati', 'Japon', 'Brésil', 'France'], c: 0 },
+      { id: 'ny9', theme: QUIZ_THEMES[5], q: "En quelle année la Tour Eiffel a-t-elle été inaugurée ?", a: ['1879', '1889', '1899', '1900'], c: 1 },
+      { id: 'ny10', theme: QUIZ_THEMES[5], q: "Quel dessert italien est à base de mascarpone et café ?", a: ['Panna cotta', 'Tiramisu', 'Cannoli', 'Zabaglione'], c: 1 },
+      { id: 'ny11', theme: QUIZ_THEMES[5], q: "Combien de secondes dure un compte à rebours classique avant minuit ?", a: ['5', '10', '15', '30'], c: 1 },
+    ];
+
+    const WHOS_QUESTIONS = [
+      "Qui est le plus susceptible de s'endormir avant minuit ?",
+      "Qui survivrait le moins longtemps à une apocalypse zombie ?",
+      "Qui risque de perdre son téléphone avant 3h du matin ?",
+      "Qui a le plus de chance de bluffer à merveille au Perudo ?",
+      "Qui triche le plus discrètement à Mario Kart ?",
+      "Qui va commander un kebab ou des pâtes à 4h du mat ?",
+      "Qui raconte toujours la même anecdote en soirée ?",
+      "Qui prend le plus de temps à se préparer avant d'arriver ?",
+      "Qui va lancer une playlist nostalgique des années 2000 ?",
+      "Qui est le plus mauvais perdant (même à l'amiable) ?",
+      "Qui va être le premier à danser tout seul au milieu du salon ?",
+      "Qui répond le moins vite sur le groupe WhatsApp ?",
+      "Qui pourrait survivre le plus longtemps sur une île déserte ?",
+      "Qui va prendre 100 photos floues ce soir ?",
+      "Qui a le rire le plus contagieux de la pièce ?",
+      "Qui va oublier ses bonnes résolutions dès le 2 janvier ?",
+      "Qui pourrait devenir célèbre sur un malentendu ?",
+      "Qui a toujours un chargeur de téléphone sur lui ?",
+      "Qui est le plus stratège dans les jeux de cartes ?",
+      "Qui pourrait faire tomber un verre juste en parlant avec les mains ?",
+      "Qui connaît le plus de paroles de chansons par cœur ?",
+      "Qui va négocier pour faire une dernière manche 'pour le fun' ?",
+      "Qui est le plus discret mais observe tout ?",
+      "Qui serait le meilleur animateur télé de la soirée ?",
+      "Qui pourrait lancer un débat improbable à 2h du mat ?",
+      "Qui a la meilleure poker face au Flip Seven ?",
+      "Qui va proposer de jouer au Beer Pong une 4e fois ?",
+      "Qui se couche toujours en dernier en soirée ?",
+      "Qui a le plus de chance de gagner au hasard pur ?",
+      "Qui va rater son tir le plus facile au Beer Pong ?",
+      "Qui va ramener le trophée 3D chez lui et le montrer à tout le monde ?"
+    ];
+
+    const CLOSEST_QUESTIONS = [
+      { q: "Hauteur totale de la Tour Eiffel (avec antenne) en mètres ?", a: 330, unit: "m" },
+      { q: "En quelle année est sorti le premier iPhone ?", a: 2007, unit: "" },
+      { q: "Combien de minutes y a-t-il dans une journée (24h) ?", a: 1440, unit: "min" },
+      { q: "Longueur du fleuve de la Seine en kilomètres ?", a: 777, unit: "km" },
+      { q: "Année de sortie du tout premier Super Mario Bros (NES) ?", a: 1985, unit: "" },
+      { q: "Nombre de marches de la Tour Eiffel jusqu'au sommet ?", a: 1665, unit: "marches" },
+      { q: "Vitesse de la lumière arrondie en km/s ?", a: 300000, unit: "km/s" },
+      { q: "Année de la 1re Coupe du monde de foot gagnée par la France ?", a: 1998, unit: "" },
+      { q: "Nombre de jours dans une année bissextile ?", a: 366, unit: "jours" },
+      { q: "Année de sortie du film « Titanic » ?", a: 1997, unit: "" },
+      { q: "Distance moyenne Terre–Lune en km (arrondie) ?", a: 384400, unit: "km" },
+      { q: "Nombre de dents d'un humain adulte complet ?", a: 32, unit: "dents" },
+      { q: "Année de sortie de la Nintendo Switch ?", a: 2017, unit: "" },
+      { q: "Altitude du Mont Blanc en mètres (mesure officielle) ?", a: 4805, unit: "m" },
+      { q: "Nombre de pays membres de l'Union Européenne ?", a: 27, unit: "pays" },
+      { q: "Année d'inauguration de la Tour Eiffel ?", a: 1889, unit: "" },
+      { q: "Nombre de cartes dans un jeu de tarot français ?", a: 78, unit: "cartes" },
+      { q: "Année de la chute du mur de Berlin ?", a: 1989, unit: "" },
+      { q: "Nombre de secondes dans une heure ?", a: 3600, unit: "s" },
+      { q: "Année de lancement de YouTube ?", a: 2005, unit: "" },
+      { q: "Nombre d'étoiles sur le drapeau des États-Unis ?", a: 50, unit: "étoiles" },
+      { q: "Nombre de touches sur un piano standard ?", a: 88, unit: "touches" },
+      { q: "Année de sortie d'« Avatar » de James Cameron ?", a: 2009, unit: "" },
+      { q: "Nombre de lettres dans l'alphabet grec ?", a: 24, unit: "lettres" },
+      { q: "Hauteur de la Statue de la Liberté (socle compris) en mètres ?", a: 93, unit: "m" },
+      { q: "Nombre de semaines complètes dans une année ?", a: 52, unit: "semaines" },
+    ];
+
+    const IMPOSTOR_PAIRS = [
+      { c: 'Bière', i: 'Cidre' },
+      { c: 'Ski', i: 'Snowboard' },
+      { c: 'Pizza', i: 'Flammekueche' },
+      { c: 'Champagne', i: 'Crémant' },
+      { c: 'Mario', i: 'Luigi' },
+      { c: 'Neige', i: 'Grêle' },
+      { c: 'Cinéma', i: 'Théâtre' },
+      { c: 'Guitare', i: 'Ukulélé' },
+      { c: 'Avion', i: 'Train' },
+      { c: 'Raclette', i: 'Fondue' },
+      { c: 'Café', i: 'Thé' },
+      { c: 'Chien', i: 'Loup' },
+      { c: 'Plage', i: 'Piscine' },
+      { c: 'Pyjama', i: 'Jogging' },
+      { c: 'Crêpe', i: 'Gaufre' },
+      { c: 'Trompette', i: 'Saxophone' },
+      { c: 'Vampire', i: 'Loup-garou' },
+      { c: 'Football', i: 'Rugby' },
+      { c: 'Montagne', i: 'Volcan' },
+      { c: 'Miel', i: 'Confiture' },
+      { c: 'Sushi', i: 'Maki' },
+      { c: 'Batman', i: 'Superman' },
+      { c: 'Chocolat', i: 'Caramel' },
+      { c: 'Tigre', i: 'Lion' },
+      { c: 'Vélo', i: 'Trottinette' },
+    ];
+
+    const DEFAULT_WHEEL_SLICES = [
+      { label: '+2 pts cadeaux !', color: '#f5c85b', delta: 2 },
+      { label: 'Chante un refrain', color: '#a855f7', delta: 0 },
+      { label: 'Immunité gage', color: '#22d3ee', delta: 0 },
+      { label: 'Voler 1 pt au 1er', color: '#ec4899', delta: 'steal' },
+      { label: '+1 pt bonus', color: '#34d399', delta: 1 },
+      { label: 'Choisis le prochain jeu', color: '#60a5fa', delta: 0 },
+      { label: '-1 pt gentil', color: '#fb7185', delta: -1 },
+      { label: 'Défi bras de fer', color: '#fb923c', delta: 0 },
+      { label: 'Double prochain score', color: '#818cf8', delta: 0 },
+      { label: 'Complimente le 1er', color: '#2dd4bf', delta: 0 },
+    ];
+
+    const PLAYER_PALETTE = ['#f5c85b','#22d3ee','#a855f7','#fb7185','#34d399','#60a5fa','#fb923c','#f472b6','#a3e635','#e879f9'];
+    const PLAYER_EMOJIS = ['🦁','🐺','🦊','🐯','🐼','🐸','🐙','🦄','🦅','🐲','🔥','⚡','🍾','🎉','👑','🚀'];
+    const REACTION_EMOJIS = ['🔥','😂','🎉','👏','💀','🥂'];
+    const DEFAULT_RANK_POINTS = [10, 8, 6, 5, 4, 3, 2, 1, 0];
+  </script>
+
+  <!-- ======================================================================
+       3. MOTEUR PEERJS (TOPOLOGIE EN ÉTOILE + BROADCASTCHANNEL + LOCALSTORAGE)
+       Zéro Firebase / Zéro Firestore / Zéro Clé API
+       ====================================================================== -->
+  <script>
+    const PEER_CDNS = [
+      'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
+      'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+    ];
+    const PEER_ICE_SERVERS = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' }
+    ];
+
+    function loadPeerJSScript() {
+      return new Promise((resolve) => {
+        if (window.Peer) return resolve(true);
+        const tryLoad = (idx) => {
+          if (idx >= PEER_CDNS.length) return resolve(false);
+          const s = document.createElement('script');
+          s.src = PEER_CDNS[idx];
+          s.async = true;
+          s.onload = () => resolve(Boolean(window.Peer));
+          s.onerror = () => tryLoad(idx + 1);
+          document.head.appendChild(s);
+        };
+        tryLoad(0);
+      });
+    }
+
+    const ls = {
+      get(k, f = null) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } },
+      set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+      del(k) { try { localStorage.removeItem(k); } catch {} }
+    };
+
+    function isRealPublicHost() {
+      const p = window.location.protocol;
+      const h = window.location.hostname || '';
+      if (p !== 'https:' && p !== 'http:') return false;
+      if (h === 'localhost' || h === '127.0.0.1' || h === '' || h.endsWith('.local')) return false;
+      return true;
+    }
+
+    function randomRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramRoom = (urlParams.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const paramMode = urlParams.get('mode'); // 'tv' | 'remote' | 'player'
+
+    // --- ÉTAT GLOBAL ---
+    const state = {
+      screen: paramRoom && ['tv', 'remote', 'player'].includes(paramMode) ? paramMode : 'lobby',
+      roomCode: paramRoom || 'BG27',
+      // Réseau PeerJS
+      peerStatus: 'offline', // 'offline' | 'connecting' | 'connected' | 'error'
+      peerError: '',
+      peer: null,
+      hostConn: null, // client -> TV
+      clientConns: new Map(), // TV: connId -> DataConnection
+      connMeta: new Map(),    // TV: connId -> { role, playerId, lastPong }
+      bc: null,
+      reconnectTimer: null,
+      heartbeatTimer: null,
+      tickTimer: null,
+      manualCdTimer: null,
+      manualCdVal: null,
+
+      // État autoritaire (synchronisé via STATE_SYNC)
+      data: null,
+
+      // Session locale
+      myPlayerId: ls.get('bg27_myPlayerId', null),
+      myName: ls.get('bg27_myName', ''),
+      myEmoji: ls.get('bg27_myEmoji', PLAYER_EMOJIS[0]),
+      remotePinInput: ls.get('bg27_remotePin', ''),
+      remoteTab: 'scores', // 'scores' | 'games' | 'qr' | 'tv' | 'settings'
+      activeGamePanel: 'quiz',
+      draftRanks: {},
+      teamA: new Set(),
+      teamB: new Set(),
+      teamPts: 3,
+      flip7Scores: {},
+      soundEnabledLocal: true,
+      audioCtx: null,
+      lastFxId: 0,
+      lastCountdownSec: -1,
+      wheelAngle: 0,
+      wheelSpinning: false,
+      holdingSecret: false,
+      customQuiz: ls.get('bg27_custom_quiz', []),
+      quizSetupTheme: 'MIX',
+      quizSetupCount: 10,
+      quizSetupTime: 15,
+      buzzerPts: 3,
+      impostorCount: 1,
+      impostorUseWhite: true,
+    };
+
+    function hubPeerId(code = state.roomCode) {
+      return `baracas2027-${code.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    }
+    function storeKey(code = state.roomCode) { return `bg27_peer_state_${code}`; }
+
+    function createInitialData(code) {
+      const players = ['Joueur 1','Joueur 2','Joueur 3','Joueur 4','Joueur 5','Joueur 6','Joueur 7','Joueur 8'].map((name, i) => ({
+        id: `p_${i + 1}`,
+        name,
+        emoji: PLAYER_EMOJIS[i % PLAYER_EMOJIS.length],
+        color: PLAYER_PALETTE[i % PLAYER_PALETTE.length],
+        score: 0, wins: 0, streak: 0, bestRound: 0,
+        lastDelta: 0, lastDeltaAt: 0,
+        connected: false, lastSeen: 0
+      }));
+      return {
+        roomCode: code,
+        activeGameId: 'mk',
+        customGameName: '',
+        tvPhase: 'leaderboard', // leaderboard | qr | pause | countdown10 | podium | quiz | buzzer | whos | closest | impostor | wheel
+        showCornerQr: true,
+        doublePoints: false,
+        showCountdown: true,
+        soundEnabled: true,
+        overlayMessage: 'Prochaine épreuve dans quelques instants…',
+        leaderId: null,
+        rankPoints: [...DEFAULT_RANK_POINTS],
+        hostPin: '', // vide = désactivé
+        publicUrl: '',
+        lastEvent: { id: 'init', text: `Salle ${code} prête ! Scannez le QR code pour rejoindre 🎉`, at: Date.now() },
+        fxTrigger: { type: 'none', id: 0 },
+        players,
+        responses: {}, // `${roundId}__${playerId}` -> payload
+        buzzes: {},    // `${roundId}__${playerId}` -> { playerId, playerName, playerEmoji, at }
+        history: [],
+        quiz: { status: 'idle', roundId: '', theme: 'MIX', total: 10, timeSec: 15, index: 0, questions: [], timerEndsAt: 0, scores: {} },
+        buzzer: { status: 'idle', roundId: 'bz_1', lockedOutIds: [], winnerId: null, winnerName: '', winnerEmoji: '', winnerAt: 0, roundNumber: 1, pts: 3 },
+        whos: { status: 'idle', roundId: 'wh_1', question: WHOS_QUESTIONS[0], bonusPts: 2 },
+        closest: { status: 'idle', roundId: 'cl_1', question: CLOSEST_QUESTIONS[0].q, answer: CLOSEST_QUESTIONS[0].a, unit: CLOSEST_QUESTIONS[0].unit },
+        impostor: { status: 'idle', roundId: 'im_1', civilWord: '', impostorWord: '', impostorIds: [], whiteId: null, orderIds: [], timerEndsAt: 0, winner: null },
+        wheel: { slices: [...DEFAULT_WHEEL_SLICES], lastResult: null },
+        updatedAt: Date.now()
+      };
+    }
+
+    // --- AUDIO WEB AUDIO API ---
+    function ensureAudio() {
+      if (!state.audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) state.audioCtx = new AC();
+      }
+      if (state.audioCtx && state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
+      return state.audioCtx;
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabledLocal) return;
+      if (state.data && state.data.soundEnabled === false) return;
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const tone = (freq, dur, vol = 0.08, wave = 'sine', offset = 0) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = wave; o.frequency.setValueAtTime(freq, now + offset);
+        g.gain.setValueAtTime(0.0001, now + offset);
+        g.gain.exponentialRampToValueAtTime(vol, now + offset + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(now + offset); o.stop(now + offset + dur + 0.02);
+      };
+      switch (type) {
+        case 'pop': tone(620, 0.09, 0.07); tone(880, 0.08, 0.06, 'sine', 0.05); break;
+        case 'lock': tone(440, 0.07, 0.06, 'triangle'); tone(660, 0.1, 0.06, 'triangle', 0.05); break;
+        case 'point': tone(523.25, 0.1, 0.07, 'triangle'); tone(659.25, 0.15, 0.08, 'triangle', 0.07); break;
+        case 'minus': tone(290, 0.12, 0.06, 'sawtooth'); tone(210, 0.18, 0.05, 'sawtooth', 0.08); break;
+        case 'tick': tone(920, 0.06, 0.06, 'square'); break;
+        case 'tickFast': tone(1200, 0.05, 0.08, 'square'); break;
+        case 'wheelTick': tone(1500, 0.03, 0.05, 'triangle'); break;
+        case 'buzz': tone(190, 0.32, 0.12, 'sawtooth'); tone(380, 0.25, 0.08, 'square', 0.02); break;
+        case 'drumroll': for (let i = 0; i < 8; i++) tone(110 + i * 12, 0.06, 0.05, 'triangle', i * 0.07); break;
+        case 'leader': [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.24, 0.09, 'triangle', i * 0.09)); break;
+        case 'fanfare': [523.25, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, i===5?0.65:0.18, 0.09, 'triangle', i * 0.11)); break;
+        case 'midnight': [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => tone(f, 0.75, 0.1, 'triangle', i * 0.1)); break;
+      }
+    }
+
+    // --- CANVAS FX ---
+    const fxCanvas = document.getElementById('fxCanvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let particles = [], fxRaf = null;
+    function resizeFx() { fxCanvas.width = window.innerWidth; fxCanvas.height = window.innerHeight; }
+    window.addEventListener('resize', resizeFx); resizeFx();
+
+    function spawnConfetti(count = 120) {
+      const colors = ['#f5c85b','#22d3ee','#a855f7','#ec4899','#34d399','#ffffff'];
+      for (let i = 0; i < count; i++) {
+        particles.push({ kind: 'confetti', x: Math.random()*fxCanvas.width, y: -20-Math.random()*140, vx: (Math.random()-0.5)*6.5, vy: 2.5+Math.random()*4.5, size: 5+Math.random()*7, color: colors[Math.floor(Math.random()*colors.length)], rot: Math.random()*Math.PI*2, vrot: (Math.random()-0.5)*0.25, life: 160+Math.random()*90, maxLife: 250 });
+      }
+      startFxLoop();
+    }
+    function launchFireworks(bursts = 5) {
+      const colors = ['#f5c85b','#22d3ee','#a855f7','#ec4899','#34d399','#fef08a'];
+      for (let b = 0; b < bursts; b++) {
+        setTimeout(() => {
+          const cx = fxCanvas.width * (0.15 + Math.random()*0.7), cy = fxCanvas.height * (0.15 + Math.random()*0.4);
+          const col = colors[Math.floor(Math.random()*colors.length)];
+          for (let i = 0; i < 55; i++) {
+            const ang = (Math.PI*2*i)/55 + (Math.random()-0.5)*0.14, spd = 2+Math.random()*5.8;
+            particles.push({ kind: 'spark', x: cx, y: cy, vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd, size: 2.2+Math.random()*2.5, color: Math.random()>0.25?col:'#fff', life: 55+Math.random()*35, maxLife: 90 });
+          }
+          startFxLoop();
+        }, b * 300);
+      }
+    }
+    function spawnFloatingEmoji(emoji) {
+      particles.push({ kind: 'emoji', emoji, x: fxCanvas.width*(0.15+Math.random()*0.7), y: fxCanvas.height+30, vx: (Math.random()-0.5)*2.2, vy: -(3.2+Math.random()*2.2), size: 36+Math.random()*24, life: 130, maxLife: 130 });
+      startFxLoop();
+    }
+    function startFxLoop() {
+      if (fxRaf) return;
+      const loop = () => {
+        fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i]; p.x += p.vx; p.y += p.vy; p.life--;
+          if (p.kind === 'confetti') {
+            p.vy += 0.045; p.rot += p.vrot;
+            fxCtx.save(); fxCtx.translate(p.x, p.y); fxCtx.rotate(p.rot);
+            fxCtx.globalAlpha = Math.max(0, Math.min(1, p.life/45));
+            fxCtx.fillStyle = p.color; fxCtx.fillRect(-p.size/2, -p.size/4, p.size, p.size*0.6); fxCtx.restore();
+          } else if (p.kind === 'spark') {
+            p.vy += 0.06; p.vx *= 0.965; p.vy *= 0.965;
+            fxCtx.save(); fxCtx.globalAlpha = Math.max(0, p.life/p.maxLife);
+            fxCtx.fillStyle = p.color; fxCtx.beginPath(); fxCtx.arc(p.x, p.y, p.size, 0, Math.PI*2); fxCtx.fill(); fxCtx.restore();
+          } else if (p.kind === 'emoji') {
+            fxCtx.save(); fxCtx.globalAlpha = Math.max(0, Math.min(1, p.life/35));
+            fxCtx.font = `${p.size}px serif`; fxCtx.textAlign = 'center'; fxCtx.fillText(p.emoji, p.x, p.y); fxCtx.restore();
+          }
+          if (p.life <= 0 || p.y > fxCanvas.height+80 || (p.kind==='emoji' && p.y < -80)) particles.splice(i, 1);
+        }
+        if (particles.length > 0) fxRaf = requestAnimationFrame(loop);
+        else { fxRaf = null; fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); }
+      };
+      fxRaf = requestAnimationFrame(loop);
+    }
+
+    // --- UI HELPERS ---
+    function showToast(msg, tone = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'border-cyan-400/40 bg-slate-900/95 text-cyan-100',
+        gold: 'border-amber-400/50 bg-slate-900/95 text-amber-200 glow-gold',
+        error: 'border-rose-400/50 bg-slate-900/95 text-rose-200',
+        success: 'border-emerald-400/50 bg-slate-900/95 text-emerald-200'
+      };
+      el.className = `glass rounded-2xl px-4 py-3 text-sm font-medium border shadow-xl animate-pop pointer-events-auto ${styles[tone]||styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 3000);
+    }
+    function openModal({ title, html, actions = [] }) {
+      const ov = document.getElementById('modalOverlay');
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalContent').innerHTML = html;
+      const act = document.getElementById('modalActions'); act.innerHTML = '';
+      actions.forEach(a => {
+        const b = document.createElement('button');
+        b.className = a.className || 'btn-tap px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold';
+        b.textContent = a.label;
+        b.onclick = () => { if (!a.onClick || a.onClick() !== false) closeModal(); };
+        act.appendChild(b);
+      });
+      ov.classList.remove('hidden'); ov.classList.add('flex');
+    }
+    function closeModal() { const ov = document.getElementById('modalOverlay'); ov.classList.add('hidden'); ov.classList.remove('flex'); }
+    function escapeHtml(s = '') { return String(s).replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch])); }
+    function copyText(text, msg = 'Lien copié !') {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      try { document.execCommand('copy'); showToast(msg, 'success'); } catch { showToast('Copie impossible', 'error'); }
+      ta.remove();
+    }
+
+    function getBaseUrl() {
+      const custom = state.data?.publicUrl?.trim();
+      if (custom) return custom.replace(/\/+$/, '');
+      if (isRealPublicHost()) return window.location.origin + window.location.pathname;
+      return window.location.origin + window.location.pathname;
+    }
+    function getShareUrl(mode) {
+      return `${getBaseUrl()}?room=${encodeURIComponent(state.roomCode)}&mode=${mode}`;
+    }
+
+    // --- SYNCHRO HUB TV (AUTORITAIRE) + CLIENTS (JOUEUR / RÉGIE) ---
+    function broadcastFromHub() {
+      if (!state.data) return;
+      state.data.updatedAt = Date.now();
+      ls.set(storeKey(), state.data);
+      const msg = { type: 'STATE_SYNC', state: state.data };
+      state.clientConns.forEach((conn) => {
+        if (conn.open) { try { conn.send(msg); } catch {} }
+      });
+      if (state.bc) { try { state.bc.postMessage(msg); } catch {} }
+      render();
+    }
+
+    function sendEmojiBroadcast(emoji) {
+      spawnFloatingEmoji(emoji);
+      if (state.screen === 'tv') {
+        const msg = { type: 'EMOJI', emoji };
+        state.clientConns.forEach(c => { if (c.open) try { c.send(msg); } catch {} });
+        if (state.bc) try { state.bc.postMessage(msg); } catch {}
+      } else {
+        sendToHub({ type: 'EMOJI', emoji });
+      }
+    }
+
+    function sendToHub(msg) {
+      if (state.hostConn && state.hostConn.open) {
+        try { state.hostConn.send(msg); return true; } catch {}
+      }
+      if (state.bc) {
+        try { state.bc.postMessage(msg); return true; } catch {}
+      }
+      return false;
+    }
+
+    function dispatchHostCmd(cmd, payload = {}) {
+      if (state.screen === 'tv') {
+        handleHostCmd(cmd, payload);
+      } else {
+        const sent = sendToHub({ type: 'HOST_CMD', cmd, payload, pin: state.remotePinInput });
+        if (!sent) showToast('En attente de connexion au Hub TV…', 'error');
+      }
+    }
+
+    function dispatchPlayerAction(action, payload = {}) {
+      if (state.screen === 'tv') handlePlayerAction(action, payload);
+      else sendToHub({ type: 'PLAYER_ACTION', action, payload });
+    }
+
+    function startBroadcastChannel() {
+      if (state.bc) { try { state.bc.close(); } catch {} }
+      if (typeof BroadcastChannel === 'undefined') return;
+      state.bc = new BroadcastChannel(`bg27_bc_${state.roomCode}`);
+      state.bc.onmessage = (ev) => {
+        const d = ev.data || {};
+        if (state.screen === 'tv') {
+          if (d.type === 'HOST_CMD') handleHostCmd(d.cmd, d.payload);
+          else if (d.type === 'PLAYER_ACTION') handlePlayerAction(d.action, d.payload);
+          else if (d.type === 'EMOJI') spawnFloatingEmoji(d.emoji);
+        } else {
+          if (d.type === 'STATE_SYNC' && d.state) {
+            state.data = d.state;
+            render();
+          } else if (d.type === 'EMOJI') spawnFloatingEmoji(d.emoji);
+        }
+      };
+    }
+
+    async function connectNetwork() {
+      if (state.peer) { try { state.peer.destroy(); } catch {} state.peer = null; }
+      state.clientConns.clear();
+      state.connMeta.clear();
+      state.peerStatus = 'connecting';
+      state.peerError = '';
+
+      if (state.screen === 'tv') {
+        state.data = ls.get(storeKey()) || createInitialData(state.roomCode);
+      }
+      startBroadcastChannel();
+      render();
+
+      const ok = await loadPeerJSScript();
+      if (!ok || !window.Peer) {
+        state.peerStatus = 'error';
+        state.peerError = 'CDN PeerJS inaccessible (mode local actif)';
+        render(); return;
+      }
+
+      const opts = { debug: 0, config: { iceServers: PEER_ICE_SERVERS } };
+      if (state.screen === 'tv') {
+        const myId = hubPeerId();
+        try { state.peer = new window.Peer(myId, opts); }
+        catch (e) { state.peerStatus = 'error'; state.peerError = e.message; render(); return; }
+
+        state.peer.on('open', () => {
+          state.peerStatus = 'connected';
+          state.peerError = '';
+          render();
+        });
+        state.peer.on('connection', (conn) => {
+          state.clientConns.set(conn.peer, conn);
+          conn.on('open', () => {
+            try { conn.send({ type: 'STATE_SYNC', state: state.data }); } catch {}
+          });
+          conn.on('data', (msg) => onHubReceive(conn, msg));
+          conn.on('close', () => {
+            const meta = state.connMeta.get(conn.peer);
+            if (meta?.playerId) {
+              const p = state.data.players.find(x => x.id === meta.playerId);
+              if (p) { p.connected = false; broadcastFromHub(); }
+            }
+            state.clientConns.delete(conn.peer);
+            state.connMeta.delete(conn.peer);
+          });
+        });
+        state.peer.on('error', (err) => {
+          state.peerStatus = 'error';
+          state.peerError = err.type || 'Erreur réseau';
+          if (err.type === 'unavailable-id') {
+            showToast('Code salle occupé : retry ou nouveau code', 'error');
+            setTimeout(() => { if (state.screen === 'tv' && state.peerStatus === 'error') connectNetwork(); }, 4000);
+          }
+          render();
+        });
+      } else {
+        // Client : Régie Hôte ou Joueur
+        state.peer = new window.Peer(undefined, opts);
+        state.peer.on('open', () => connectClientToHub());
+        state.peer.on('error', (err) => {
+          state.peerStatus = 'error';
+          state.peerError = err.type || 'Erreur PeerJS';
+          render();
+          scheduleClientReconnect();
+        });
+      }
+      startTimers();
+    }
+
+    function connectClientToHub() {
+      if (!state.peer || state.peer.destroyed) return;
+      state.peerStatus = 'connecting'; render();
+      const conn = state.peer.connect(hubPeerId(), { reliable: true });
+      state.hostConn = conn;
+      conn.on('open', () => {
+        state.peerStatus = 'connected';
+        state.peerError = '';
+        if (state.screen === 'player' && state.myPlayerId) {
+          conn.send({ type: 'REJOIN', playerId: state.myPlayerId, name: state.myName, emoji: state.myEmoji });
+        } else {
+          conn.send({ type: 'HELLO', role: state.screen });
+        }
+        render();
+      });
+      conn.on('data', (msg) => {
+        if (!msg) return;
+        if (msg.type === 'STATE_SYNC' && msg.state) {
+          handleIncomingFx(msg.state);
+          state.data = msg.state;
+          render();
+        } else if (msg.type === 'EMOJI' && msg.emoji) {
+          spawnFloatingEmoji(msg.emoji);
+        } else if (msg.type === 'PONG') {
+          // Heartbeat OK
+        }
+      });
+      conn.on('close', () => {
+        state.peerStatus = 'error';
+        state.peerError = 'Connexion perdue — reconnexion…';
+        render();
+        scheduleClientReconnect();
+      });
+    }
+
+    function scheduleClientReconnect() {
+      if (state.reconnectTimer) clearTimeout(state.reconnectTimer);
+      state.reconnectTimer = setTimeout(() => {
+        if (state.screen !== 'tv' && state.screen !== 'lobby' && state.peerStatus !== 'connected') {
+          connectClientToHub();
+        }
+      }, 3000);
+    }
+
+    window.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.screen !== 'tv' && state.screen !== 'lobby' && state.peerStatus !== 'connected') {
+        connectClientToHub();
+      }
+    });
+    window.addEventListener('online', () => {
+      if (state.screen !== 'tv' && state.screen !== 'lobby') connectClientToHub();
+    });
+
+    function onHubReceive(conn, msg) {
+      if (!msg || !state.data) return;
+      if (msg.type === 'PING') {
+        try { conn.send({ type: 'PONG', at: Date.now() }); } catch {}
+        const m = state.connMeta.get(conn.peer);
+        if (m?.playerId) {
+          const p = state.data.players.find(x => x.id === m.playerId);
+          if (p) { p.connected = true; p.lastSeen = Date.now(); }
+        }
+        return;
+      }
+      if (msg.type === 'HELLO') {
+        state.connMeta.set(conn.peer, { role: msg.role || 'remote', lastPong: Date.now() });
+        conn.send({ type: 'STATE_SYNC', state: state.data });
+        return;
+      }
+      if (msg.type === 'REJOIN') {
+        let p = state.data.players.find(x => x.id === msg.playerId);
+        if (!p && msg.name) {
+          p = { id: msg.playerId, name: msg.name, emoji: msg.emoji || '🎉', color: PLAYER_PALETTE[state.data.players.length % PLAYER_PALETTE.length], score: 0, wins: 0, streak: 0, bestRound: 0, lastDelta: 0, lastDeltaAt: 0, connected: true, lastSeen: Date.now() };
+          state.data.players.push(p);
+        }
+        if (p) { p.connected = true; p.lastSeen = Date.now(); }
+        state.connMeta.set(conn.peer, { role: 'player', playerId: msg.playerId, lastPong: Date.now() });
+        broadcastFromHub();
+        return;
+      }
+      if (msg.type === 'EMOJI' && msg.emoji) {
+        spawnFloatingEmoji(msg.emoji);
+        state.clientConns.forEach(c => { if (c.open && c !== conn) try { c.send(msg); } catch {} });
+        return;
+      }
+      if (msg.type === 'HOST_CMD') {
+        if (state.data.hostPin && String(msg.pin || '') !== String(state.data.hostPin)) {
+          return;
+        }
+        handleHostCmd(msg.cmd, msg.payload || {});
+        return;
+      }
+      if (msg.type === 'PLAYER_ACTION') {
+        handlePlayerAction(msg.action, msg.payload || {}, conn.peer);
+      }
+    }
+
+    // --- EXÉCUTION DES COMMANDES HÔTE & JOUEURS (SUR LE HUB TV) ---
+    function handleIncomingFx(next) {
+      if (next?.fxTrigger && next.fxTrigger.id > state.lastFxId) {
+        state.lastFxId = next.fxTrigger.id;
+        if (next.fxTrigger.type === 'confetti') { spawnConfetti(140); playSound('fanfare'); }
+        else if (next.fxTrigger.type === 'fireworks') { spawnConfetti(110); launchFireworks(6); playSound('midnight'); }
+        else if (next.fxTrigger.type === 'leader') { spawnConfetti(120); launchFireworks(3); playSound('leader'); }
+        else if (next.fxTrigger.type === 'buzz') playSound('buzz');
+        else if (next.fxTrigger.type === 'drumroll') playSound('drumroll');
+        else if (next.fxTrigger.type === 'pop') playSound('pop');
+      }
+      if (next?.tvPhase === 'countdown10' && state.manualCdVal === null && state.screen === 'tv') {
+        startManualCountdown10();
+      }
+    }
+
+    function applyDeltaHub(playerId, rawDelta, label = '') {
+      if (!rawDelta) return;
+      const d = state.data;
+      const mult = d.doublePoints ? 2 : 1;
+      const delta = rawDelta * mult;
+      const p = d.players.find(x => x.id === playerId);
+      if (!p) return;
+      const prevTop = getSortedPlayers()[0];
+      p.score = (p.score || 0) + delta;
+      p.lastDelta = delta; p.lastDeltaAt = Date.now();
+      if (delta > (p.bestRound || 0)) p.bestRound = delta;
+      const gName = label || getActiveGameName();
+      d.history.unshift({ id: `h_${Date.now()}_${Math.random().toString(36).slice(2,5)}`, at: Date.now(), summary: `${p.emoji} ${p.name} ${delta>0?'+':''}${delta} pts (${gName}${mult===2?' x2':''})`, changes: [{ playerId: p.id, delta, prevWin: false }] });
+      if (d.history.length > 60) d.history.pop();
+      const newTop = getSortedPlayers()[0];
+      const changed = newTop && prevTop && newTop.score > 0 && newTop.id !== prevTop.id && d.leaderId !== newTop.id;
+      d.lastEvent = { id: `e_${Date.now()}`, text: `${p.emoji} ${p.name} ${delta>0?'+':''}${delta} pt${Math.abs(delta)>1?'s':''} (${gName}${mult===2?' x2':''})`, at: Date.now() };
+      if (changed) { d.leaderId = newTop.id; d.fxTrigger = { type: 'leader', id: Date.now() }; spawnConfetti(110); launchFireworks(3); playSound('leader'); }
+      else if (delta > 0) { d.fxTrigger = { type: 'pop', id: Date.now() }; playSound('point'); }
+      else playSound('minus');
+      broadcastFromHub();
+    }
+
+    function applyRankingHub(orderedIds, label = '') {
+      const d = state.data;
+      const mult = d.doublePoints ? 2 : 1;
+      const bar = d.rankPoints || DEFAULT_RANK_POINTS;
+      const changes = [], parts = [];
+      orderedIds.forEach((pid, i) => {
+        const p = d.players.find(x => x.id === pid); if (!p) return;
+        const delta = (bar[i] !== undefined ? Number(bar[i]) : 1) * mult;
+        p.score = (p.score || 0) + delta; p.lastDelta = delta; p.lastDeltaAt = Date.now();
+        if (delta > (p.bestRound || 0)) p.bestRound = delta;
+        const isWin = i === 0;
+        if (isWin) { p.wins = (p.wins || 0) + 1; p.streak = (p.streak || 0) + 1; } else p.streak = 0;
+        changes.push({ playerId: p.id, delta, prevWin: isWin });
+        parts.push(`${i+1}. ${p.name} (+${delta})`);
+      });
+      if (!changes.length) return;
+      const gName = label || getActiveGameName();
+      d.history.unshift({ id: `h_${Date.now()}`, at: Date.now(), summary: `${gName}${mult===2?' x2':''} : ${parts.slice(0,4).join(', ')}`, changes });
+      d.lastEvent = { id: `e_${Date.now()}`, text: `🏁 ${gName} validé ! ${parts.slice(0,3).join(' · ')}`, at: Date.now() };
+      d.fxTrigger = { type: 'confetti', id: Date.now() };
+      spawnConfetti(120); playSound('fanfare');
+      broadcastFromHub();
+    }
+
+    function handleHostCmd(cmd, pl) {
+      const d = state.data; if (!d) return;
+      switch (cmd) {
+        case 'SET_GAME': d.activeGameId = pl.gameId; if (pl.customName !== undefined) d.customGameName = pl.customName; broadcastFromHub(); break;
+        case 'TOGGLE_DOUBLE': d.doublePoints = !d.doublePoints; broadcastFromHub(); break;
+        case 'SET_PHASE': d.tvPhase = pl.phase; if (pl.phase==='countdown10') startManualCountdown10(); if (pl.fx) { d.fxTrigger = { type: pl.fx, id: Date.now() }; handleIncomingFx(d); } broadcastFromHub(); break;
+        case 'FX': d.fxTrigger = { type: pl.type, id: Date.now() }; handleIncomingFx(d); broadcastFromHub(); break;
+        case 'DELTA': applyDeltaHub(pl.playerId, Number(pl.delta), pl.label); break;
+        case 'RANKING': applyRankingHub(pl.orderedIds || [], pl.label); break;
+        case 'TEAM_WIN': {
+          (pl.playerIds || []).forEach(pid => {
+            const p = d.players.find(x => x.id === pid); if (!p) return;
+            const delta = Number(pl.pts || 3) * (d.doublePoints ? 2 : 1);
+            p.score += delta; p.wins = (p.wins||0)+1; p.lastDelta = delta; p.lastDeltaAt = Date.now();
+          });
+          d.history.unshift({ id: `h_${Date.now()}`, at: Date.now(), summary: `🥤 Beer Pong : +${pl.pts} pts aux gagnants`, changes: (pl.playerIds||[]).map(pid => ({ playerId: pid, delta: Number(pl.pts||3)*(d.doublePoints?2:1), prevWin: true })) });
+          d.lastEvent = { id: `e_${Date.now()}`, text: `🥤 Équipe gagnante : +${pl.pts} pts !`, at: Date.now() };
+          d.fxTrigger = { type: 'confetti', id: Date.now() }; spawnConfetti(100); playSound('fanfare');
+          broadcastFromHub(); break;
+        }
+        case 'UNDO': {
+          const idx = pl.id ? d.history.findIndex(h => h.id === pl.id) : 0;
+          if (idx < 0) return;
+          const target = d.history[idx];
+          (target.changes || []).forEach(ch => {
+            const p = d.players.find(x => x.id === ch.playerId); if (!p) return;
+            p.score -= ch.delta; if (ch.prevWin && p.wins > 0) p.wins -= 1; p.lastDelta = -ch.delta; p.lastDeltaAt = Date.now();
+          });
+          d.history.splice(idx, 1);
+          d.lastEvent = { id: `e_${Date.now()}`, text: `↩️ Annulé : ${target.summary}`, at: Date.now() };
+          broadcastFromHub(); break;
+        }
+        case 'ADD_PLAYER': {
+          let startScore = 0;
+          if (pl.mode === 'avg' && d.players.length) startScore = Math.round(d.players.reduce((s,p)=>s+(p.score||0),0) / d.players.length);
+          else if (pl.mode === 'min' && d.players.length) startScore = Math.min(...d.players.map(p=>p.score||0));
+          const np = { id: `p_${Date.now()}`, name: pl.name, emoji: pl.emoji || PLAYER_EMOJIS[d.players.length % PLAYER_EMOJIS.length], color: PLAYER_PALETTE[d.players.length % PLAYER_PALETTE.length], score: startScore, wins: 0, streak: 0, bestRound: 0, lastDelta: 0, lastDeltaAt: 0, connected: false, lastSeen: 0 };
+          d.players.push(np);
+          d.lastEvent = { id: `e_${Date.now()}`, text: `🎉 ${np.emoji} ${np.name} rejoint la soirée (${startScore} pts)`, at: Date.now() };
+          broadcastFromHub(); break;
+        }
+        case 'DEL_PLAYER': d.players = d.players.filter(p => p.id !== pl.playerId); broadcastFromHub(); break;
+        case 'SET_URL': d.publicUrl = pl.url || ''; broadcastFromHub(); break;
+        case 'SET_PIN': d.hostPin = pl.pin || ''; broadcastFromHub(); break;
+        case 'RESET_SCORES': {
+          d.players.forEach(p => { p.score=0; p.wins=0; p.streak=0; p.bestRound=0; p.lastDelta=0; });
+          d.history = []; d.leaderId = null; d.tvPhase = 'leaderboard';
+          d.lastEvent = { id: `e_${Date.now()}`, text: '🔄 Scores remis à zéro !', at: Date.now() };
+          broadcastFromHub(); break;
+        }
+        case 'RESTORE_JSON': {
+          if (pl.data && Array.isArray(pl.data.players)) { state.data = pl.data; broadcastFromHub(); }
+          break;
+        }
+        // --- QUIZ ---
+        case 'QUIZ_START': {
+          const pool = [...BUILTIN_QUIZ, ...(pl.customQuiz || [])].filter(q => pl.theme === 'MIX' || q.theme === pl.theme);
+          const sel = [...pool].sort(() => Math.random()-0.5).slice(0, pl.count===999 ? pool.length : Math.min(pl.count, pool.length));
+          const scores = {}; d.players.forEach(p => scores[p.id] = { pts: 0, streak: 0 });
+          d.activeGameId = 'quiz'; d.tvPhase = 'quiz';
+          d.quiz = { status: 'question', roundId: `qz_${Date.now()}_0`, theme: pl.theme, total: sel.length, timeSec: pl.timeSec || 15, index: 0, questions: sel, timerEndsAt: Date.now() + (pl.timeSec||15)*1000, scores };
+          d.lastEvent = { id: `e_${Date.now()}`, text: `🧠 Baracas Quiz lancé (${sel.length} questions) !`, at: Date.now() };
+          broadcastFromHub(); break;
+        }
+        case 'QUIZ_REVEAL': {
+          const qz = d.quiz, cur = qz.questions[qz.index]; if (!cur) return;
+          const qStart = qz.timerEndsAt - qz.timeSec*1000;
+          d.players.forEach(p => {
+            const resp = d.responses[`${qz.roundId}__${p.id}`];
+            if (!qz.scores[p.id]) qz.scores[p.id] = { pts: 0, streak: 0 };
+            if (resp && resp.choice === cur.c) {
+              const el = Math.max(0, Math.min(qz.timeSec*1000, resp.at - qStart));
+              const ratio = 1 - el/(qz.timeSec*1000);
+              qz.scores[p.id].streak++;
+              qz.scores[p.id].pts += Math.round(500 + 500*ratio) + (qz.scores[p.id].streak>=2 ? 100 : 0);
+            } else qz.scores[p.id].streak = 0;
+          });
+          qz.status = 'reveal'; d.fxTrigger = { type: 'drumroll', id: Date.now() }; playSound('drumroll');
+          broadcastFromHub(); break;
+        }
+        case 'QUIZ_BOARD': d.quiz.status = 'leaderboard'; broadcastFromHub(); break;
+        case 'QUIZ_NEXT': {
+          const qz = d.quiz;
+          if (qz.index + 1 < qz.questions.length) {
+            qz.index++; qz.roundId = `qz_${Date.now()}_${qz.index}`; qz.status = 'question'; qz.timerEndsAt = Date.now() + qz.timeSec*1000;
+          } else { qz.status = 'podium'; d.fxTrigger = { type: 'fireworks', id: Date.now() }; spawnConfetti(140); launchFireworks(5); playSound('fanfare'); }
+          broadcastFromHub(); break;
+        }
+        case 'QUIZ_INJECT': {
+          const order = d.players.map(p => ({ id: p.id, pts: d.quiz.scores?.[p.id]?.pts || 0 })).sort((a,b)=>b.pts-a.pts).map(x=>x.id);
+          applyRankingHub(order, 'Baracas Quiz'); break;
+        }
+        // --- BUZZER ---
+        case 'BUZZ_ARM': d.activeGameId='buzzer'; d.tvPhase='buzzer'; d.buzzer = { ...d.buzzer, status:'armed', roundId:`bz_${Date.now()}`, lockedOutIds:[], winnerId:null, winnerName:'', winnerEmoji:'', winnerAt:0, pts: pl.pts||3 }; broadcastFromHub(); break;
+        case 'BUZZ_OK': if (d.buzzer.winnerId) applyDeltaHub(d.buzzer.winnerId, d.buzzer.pts, 'Le Buzzer'); d.buzzer.status='idle'; d.buzzer.roundNumber++; d.fxTrigger={type:'confetti',id:Date.now()}; broadcastFromHub(); break;
+        case 'BUZZ_FAIL': if (d.buzzer.winnerId && !d.buzzer.lockedOutIds.includes(d.buzzer.winnerId)) d.buzzer.lockedOutIds.push(d.buzzer.winnerId); d.buzzer.status='armed'; d.buzzer.winnerId=null; broadcastFromHub(); break;
+        case 'BUZZ_RESET': d.buzzer.status='armed'; d.buzzer.roundId=`bz_${Date.now()}`; d.buzzer.lockedOutIds=[]; d.buzzer.winnerId=null; broadcastFromHub(); break;
+        // --- WHOS ---
+        case 'WHOS_START': d.activeGameId='whos'; d.tvPhase='whos'; d.whos = { status:'voting', roundId:`wh_${Date.now()}`, question: pl.question || WHOS_QUESTIONS[Math.floor(Math.random()*WHOS_QUESTIONS.length)], bonusPts: 2 }; broadcastFromHub(); break;
+        case 'WHOS_REVEAL': d.whos.status='reveal'; d.fxTrigger={type:'drumroll',id:Date.now()}; playSound('drumroll'); broadcastFromHub(); break;
+        // --- CLOSEST ---
+        case 'CLOSEST_START': {
+          const item = pl.item || CLOSEST_QUESTIONS[Math.floor(Math.random()*CLOSEST_QUESTIONS.length)];
+          d.activeGameId='closest'; d.tvPhase='closest'; d.closest = { status:'guessing', roundId:`cl_${Date.now()}`, question:item.q, answer:Number(item.a), unit:item.unit||'' };
+          broadcastFromHub(); break;
+        }
+        case 'CLOSEST_REVEAL': d.closest.status='reveal'; d.fxTrigger={type:'confetti',id:Date.now()}; spawnConfetti(90); broadcastFromHub(); break;
+        // --- IMPOSTOR ---
+        case 'IMP_START': {
+          const use = d.players.filter(p=>p.connected).length >= 3 ? d.players.filter(p=>p.connected) : d.players;
+          const pair = IMPOSTOR_PAIRS[Math.floor(Math.random()*IMPOSTOR_PAIRS.length)];
+          const sh = use.map(p=>p.id).sort(()=>Math.random()-0.5);
+          const ic = Math.min(pl.impCount||1, Math.max(1, Math.floor((sh.length-1)/2)));
+          d.activeGameId='impostor'; d.tvPhase='impostor';
+          d.impostor = { status:'roles', roundId:`im_${Date.now()}`, civilWord:pair.c, impostorWord:pair.i, impostorIds:sh.slice(0,ic), whiteId:(pl.useWhite && sh.length>=4)?sh[ic]:null, orderIds:[...sh].sort(()=>Math.random()-0.5), timerEndsAt:0, winner:null };
+          d.lastEvent = { id:`e_${Date.now()}`, text:"🕵️ L'Imposteur : regardez votre mot secret !", at:Date.now() };
+          broadcastFromHub(); break;
+        }
+        case 'IMP_PHASE': d.impostor.status = pl.status; if (pl.status==='debate') d.impostor.timerEndsAt = Date.now()+120000; if (pl.winner) d.impostor.winner = pl.winner; broadcastFromHub(); break;
+        // --- WHEEL ---
+        case 'WHEEL_SHOW': d.activeGameId='wheel'; d.tvPhase='wheel'; broadcastFromHub(); break;
+        case 'WHEEL_SPIN': d.activeGameId='wheel'; d.tvPhase='wheel'; broadcastFromHub(); setTimeout(() => spinWheel(pl.playerId || null), 120); break;
+      }
+    }
+
+    function handlePlayerAction(action, pl, connPeerId = '') {
+      const d = state.data; if (!d) return;
+      if (action === 'JOIN') {
+        let p = d.players.find(x => x.id === pl.playerId);
+        if (!p) {
+          p = { id: pl.playerId, name: pl.name || 'Amigo', emoji: pl.emoji || '🎉', color: PLAYER_PALETTE[d.players.length % PLAYER_PALETTE.length], score: 0, wins: 0, streak: 0, bestRound: 0, lastDelta: 0, lastDeltaAt: 0, connected: true, lastSeen: Date.now() };
+          d.players.push(p);
+        } else { p.connected = true; p.lastSeen = Date.now(); }
+        if (connPeerId) state.connMeta.set(connPeerId, { role: 'player', playerId: p.id, lastPong: Date.now() });
+        d.lastEvent = { id: `e_${Date.now()}`, text: `📱 ${p.emoji} ${p.name} est connecté !`, at: Date.now() };
+        d.fxTrigger = { type: 'pop', id: Date.now() }; playSound('pop');
+        broadcastFromHub();
+      } else if (action === 'RESPONSE') {
+        const key = `${pl.roundId}__${pl.playerId}`;
+        d.responses[key] = { ...pl, at: Date.now() };
+        broadcastFromHub();
+      } else if (action === 'BUZZ') {
+        const bz = d.buzzer;
+        if (bz.status !== 'armed' && bz.status !== 'buzzed') return;
+        if ((bz.lockedOutIds || []).includes(pl.playerId)) return;
+        const key = `${bz.roundId}__${pl.playerId}`;
+        if (d.buzzes[key]) return;
+        d.buzzes[key] = { roundId: bz.roundId, playerId: pl.playerId, playerName: pl.playerName, playerEmoji: pl.playerEmoji, at: Date.now() };
+        if (bz.status === 'armed') {
+          bz.status = 'buzzed'; bz.winnerId = pl.playerId; bz.winnerName = pl.playerName; bz.winnerEmoji = pl.playerEmoji; bz.winnerAt = d.buzzes[key].at;
+          d.fxTrigger = { type: 'buzz', id: Date.now() }; playSound('buzz');
+          d.lastEvent = { id: `e_${Date.now()}`, text: `🚨 ${pl.playerEmoji} ${pl.playerName} A BUZZÉ EN PREMIER !`, at: Date.now() };
+        }
+        broadcastFromHub();
+      }
+    }
+
+    function getSortedPlayers() {
+      const list = state.data?.players || [];
+      return [...list].sort((a, b) => (b.score||0)-(a.score||0) || (b.wins||0)-(a.wins||0) || (a.name||'').localeCompare(b.name||''));
+    }
+    function getActiveGame() { return DEFAULT_GAMES.find(g => g.id === state.data?.activeGameId) || DEFAULT_GAMES[0]; }
+    function getActiveGameName() { return state.data?.customGameName?.trim() || getActiveGame().name; }
+    function getCountdownText() {
+      const diff = new Date('2027-01-01T00:00:00+01:00').getTime() - Date.now();
+      if (diff <= 0) return 'BONNE ANNÉE 2027 !';
+      const s = Math.floor(diff/1000), d = Math.floor(s/86400), h = Math.floor((s%86400)/3600), m = Math.floor((s%3600)/60), sec = s%60;
+      const p = n => String(n).padStart(2,'0');
+      return d > 0 ? `${d}j ${p(h)}:${p(m)}:${p(sec)}` : `${p(h)}:${p(m)}:${p(sec)}`;
+    }
+
+    function startTimers() {
+      if (state.tickTimer) clearInterval(state.tickTimer);
+      state.tickTimer = setInterval(() => {
+        const cdEl = document.getElementById('nyeCountdownValue');
+        if (cdEl) cdEl.textContent = getCountdownText();
+        if (state.data?.tvPhase === 'quiz' && state.data.quiz?.status === 'question') {
+          const left = Math.max(0, Math.ceil((state.data.quiz.timerEndsAt - Date.now())/1000));
+          const el = document.getElementById('quizTimerNum'); if (el) el.textContent = left;
+          if (left !== state.lastCountdownSec && left <= 5 && left > 0 && state.screen === 'tv') playSound('tickFast');
+          state.lastCountdownSec = left;
+        }
+        if (state.data?.tvPhase === 'impostor' && state.data.impostor?.status === 'debate') {
+          const left = Math.max(0, Math.ceil((state.data.impostor.timerEndsAt - Date.now())/1000));
+          const el = document.getElementById('impTimerNum'); if (el) el.textContent = `${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+        }
+      }, 250);
+
+      if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
+      state.heartbeatTimer = setInterval(() => {
+        if (state.screen !== 'tv' && state.screen !== 'lobby' && state.hostConn?.open) {
+          try { state.hostConn.send({ type: 'PING' }); } catch {}
+        }
+      }, 10000);
+    }
+
+    function startManualCountdown10() {
+      if (state.manualCdTimer) clearInterval(state.manualCdTimer);
+      state.manualCdVal = 10; playSound('tick'); render();
+      state.manualCdTimer = setInterval(() => {
+        state.manualCdVal--;
+        if (state.manualCdVal > 0) { playSound('tick'); render(); }
+        else if (state.manualCdVal === 0) { playSound('midnight'); spawnConfetti(220); launchFireworks(8); render(); }
+        else { clearInterval(state.manualCdTimer); state.manualCdTimer=null; state.manualCdVal=null; if (state.screen==='tv' && state.data.tvPhase==='countdown10') { state.data.tvPhase='leaderboard'; broadcastFromHub(); } }
+      }, 1000);
+    }
+
+    // --- ROULETTE CANVAS ---
+    function drawWheelCanvas(slices, angleRad) {
+      const c = document.getElementById('tvWheelCanvas'); if (!c || !slices?.length) return;
+      const ctx = c.getContext('2d'), cx = c.width/2, cy = c.height/2, r = cx-4, step = (Math.PI*2)/slices.length;
+      ctx.clearRect(0, 0, c.width, c.height);
+      slices.forEach((s, i) => {
+        const a0 = angleRad + i*step, a1 = a0+step;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a0, a1); ctx.closePath();
+        ctx.fillStyle = s.color; ctx.fill(); ctx.strokeStyle = '#060812'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a0 + step/2); ctx.textAlign = 'right';
+        ctx.fillStyle = '#060812'; ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.fillText(s.label.slice(0, 18), r-12, 4); ctx.restore();
+      });
+    }
+    function spinWheel(targetPlayerId = null) {
+      if (state.wheelSpinning || !state.data) return;
+      state.wheelSpinning = true;
+      const slices = state.data.wheel.slices, winIdx = Math.floor(Math.random()*slices.length), step = (Math.PI*2)/slices.length;
+      const targetAngle = Math.PI*2*6 - (winIdx*step + step/2) - Math.PI/2;
+      const startAngle = state.wheelAngle, start = performance.now(), dur = 4200;
+      const p = targetPlayerId ? state.data.players.find(x => x.id === targetPlayerId) : null;
+      let lastSeg = -1;
+      const anim = (now) => {
+        const t = Math.min(1, (now-start)/dur), ease = 1 - Math.pow(1-t, 3);
+        state.wheelAngle = startAngle + (targetAngle - startAngle)*ease;
+        const curSeg = Math.floor(state.wheelAngle / step);
+        if (curSeg !== lastSeg) { lastSeg = curSeg; playSound('wheelTick'); }
+        drawWheelCanvas(slices, state.wheelAngle);
+        if (t < 1) requestAnimationFrame(anim);
+        else {
+          state.wheelSpinning = false;
+          const res = slices[winIdx];
+          state.data.wheel.lastResult = { label: res.label, playerName: p ? `${p.emoji} ${p.name}` : '' };
+          state.data.lastEvent = { id: `e_${Date.now()}`, text: `🎡 Roulette : ${res.label}${p?` (${p.name})`:''}`, at: Date.now() };
+          state.data.fxTrigger = { type: 'confetti', id: Date.now() }; spawnConfetti(100); playSound('fanfare');
+          if (p && typeof res.delta === 'number' && res.delta !== 0) applyDeltaHub(p.id, res.delta, 'Roulette');
+          else if (p && res.delta === 'steal') {
+            const top = getSortedPlayers()[0];
+            if (top && top.id !== p.id) { applyDeltaHub(top.id, -1, 'Roulette Vol'); applyDeltaHub(p.id, 1, 'Roulette Vol'); }
+          } else broadcastFromHub();
+        }
+      };
+      requestAnimationFrame(anim);
+    }
+
+    // --- RENDU : LOBBY ---
+    function renderLobby() {
+      const pub = isRealPublicHost();
+      document.getElementById('app').innerHTML = `
+        <div class="min-h-dvh flex flex-col items-center justify-center p-4 sm:p-8">
+          <div class="max-w-4xl w-full animate-pop">
+            <div class="text-center mb-6">
+              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass border border-emerald-400/40 text-emerald-300 text-xs font-bold tracking-widest uppercase mb-3">
+                ⚡ 100% PeerJS (WebRTC) · Zéro Firebase · Prêt Tiiny Host / Netlify Drop
+              </div>
+              <h1 class="font-display text-4xl sm:text-6xl font-black bg-gradient-to-r from-amber-200 via-yellow-400 to-cyan-300 bg-clip-text text-transparent">
+                BARACAS GAMES 2027
+              </h1>
+              <p class="text-slate-300 mt-2 text-sm sm:text-base max-w-xl mx-auto">
+                Classement en direct + <strong>6 jeux interactifs</strong> synchronisés entre l'écran géant et tous les téléphones.
+              </p>
+            </div>
+
+            ${!pub ? `
+              <div class="mb-4 glass rounded-2xl p-3 border border-amber-400/40 text-xs text-amber-100 text-center">
+                ℹ️ Fichier ouvert en local : pour que le <strong>QR code</strong> fonctionne automatiquement sur les téléphones, glisse ce fichier <code>.html</code> sur <strong>Tiiny Host</strong> ou <strong>Netlify Drop</strong> (ou colle l'URL publique dans les Réglages).
+              </div>
+            ` : ''}
+
+            <div class="glass rounded-3xl p-5 sm:p-8 border border-white/10 shadow-2xl grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+              <div class="lg:col-span-2 space-y-5">
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Code de Soirée (4 caractères)</label>
+                  <div class="flex gap-2.5">
+                    <input id="roomCodeInput" type="text" value="${escapeHtml(state.roomCode)}" maxlength="6"
+                      class="flex-1 bg-slate-950/80 border border-white/15 focus:border-amber-400 rounded-2xl px-4 py-3 font-display text-3xl font-black tracking-[0.25em] uppercase text-amber-300 outline-none" />
+                    <button id="btnGenCode" class="btn-tap px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-lg font-bold">🎲</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <button id="btnModeTv" class="btn-tap text-left rounded-2xl p-4 glass-gold">
+                    <div class="text-2xl mb-1.5">📺</div>
+                    <div class="font-display font-bold text-base text-white">Écran Géant</div>
+                    <div class="text-[11px] text-slate-300">PC / TV (Hub PeerJS)</div>
+                  </button>
+                  <button id="btnModeRemote" class="btn-tap text-left rounded-2xl p-4 bg-gradient-to-br from-purple-600/25 to-pink-500/20 border border-purple-400/40 glow-purple">
+                    <div class="text-2xl mb-1.5">🎛️</div>
+                    <div class="font-display font-bold text-base text-white">Régie Hôte</div>
+                    <div class="text-[11px] text-slate-300">Télécommande</div>
+                  </button>
+                  <button id="btnModePlayer" class="btn-tap text-left rounded-2xl p-4 bg-gradient-to-br from-cyan-500/25 to-blue-600/20 border border-cyan-400/40 glow-cyan">
+                    <div class="text-2xl mb-1.5">📱</div>
+                    <div class="font-display font-bold text-base text-white">Joueur</div>
+                    <div class="text-[11px] text-slate-300">Téléphone invité</div>
+                  </button>
+                </div>
+              </div>
+              <div class="flex flex-col items-center text-center bg-white/5 rounded-2xl p-4 border border-white/10">
+                <div class="text-xs font-bold uppercase tracking-wider text-cyan-300 mb-2">QR Code Joueur</div>
+                <div class="p-1.5 bg-white rounded-xl shadow-lg mb-2">${MiniQR.toSVG(getShareUrl('player'), 160, 4)}</div>
+                <div class="text-[11px] text-slate-400">Salle <strong class="text-amber-300">${escapeHtml(state.roomCode)}</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      const inp = document.getElementById('roomCodeInput');
+      inp.oninput = () => { state.roomCode = (inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'') || 'BG27'); };
+      document.getElementById('btnGenCode').onclick = () => { state.roomCode = randomRoomCode(); renderLobby(); };
+      const go = (mode) => {
+        ensureAudio();
+        const code = (inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'') || 'BG27');
+        state.roomCode = code; state.screen = mode;
+        const u = new URL(window.location.href); u.searchParams.set('room', code); u.searchParams.set('mode', mode);
+        window.history.replaceState({}, '', u.toString());
+        connectNetwork();
+      };
+      document.getElementById('btnModeTv').onclick = () => go('tv');
+      document.getElementById('btnModeRemote').onclick = () => go('remote');
+      document.getElementById('btnModePlayer').onclick = () => go('player');
+    }
+
+    // --- RENDU : ÉCRAN GÉANT (TV) ---
+    function renderTV() {
+      const d = state.data;
+      if (!d) { document.getElementById('app').innerHTML = `<div class="min-h-dvh flex items-center justify-center text-slate-300">Démarrage du Hub PeerJS…</div>`; return; }
+      const game = getActiveGame(), sorted = getSortedPlayers();
+      const showQrCorner = d.showCornerQr && d.tvPhase !== 'qr' && d.tvPhase !== 'podium';
+      const dotColor = state.peerStatus==='connected' ? 'bg-emerald-400' : state.peerStatus==='connecting' ? 'bg-amber-400 animate-pulse' : 'bg-rose-500';
+      const netLabel = state.peerStatus==='connected' ? 'PeerJS connecté' : state.peerStatus==='connecting' ? 'Connexion…' : 'Local / Retry';
+
+      document.getElementById('app').innerHTML = `
+        <div class="h-dvh w-screen overflow-hidden flex flex-col justify-between p-4 sm:p-5 relative">
+          <header class="flex flex-wrap items-center justify-between gap-2 shrink-0 mb-2">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center text-xl shadow-lg glow-gold">🏆</div>
+              <div>
+                <h1 class="font-display text-lg sm:text-2xl font-black bg-gradient-to-r from-amber-200 via-yellow-400 to-cyan-300 bg-clip-text text-transparent leading-none">
+                  BARACAS GAMES 2027
+                </h1>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-200 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full ${dotColor}"></span>${netLabel}
+                  </span>
+                  <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-amber-200">
+                    CODE : ${escapeHtml(state.roomCode)}
+                  </span>
+                  <span class="text-[10px] text-emerald-300 font-bold">
+                    ${d.players.filter(p=>p.connected).length}/${d.players.length} tél.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-2xl glass border border-cyan-400/35 glow-cyan">
+              <span class="text-xl">${game.icon}</span>
+              <div>
+                <div class="text-[9px] uppercase tracking-widest text-cyan-300 font-bold">En cours</div>
+                <div class="font-display text-sm sm:text-base font-bold text-white leading-tight flex items-center gap-1.5">
+                  ${escapeHtml(getActiveGameName())}
+                  ${d.doublePoints ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 animate-pulse">x2</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              ${d.showCountdown ? `<div class="hidden sm:flex flex-col items-end px-3 py-1 rounded-xl glass border border-amber-400/30"><span class="text-[9px] uppercase tracking-widest text-amber-300 font-bold">Minuit 2027</span><span id="nyeCountdownValue" class="font-mono text-sm font-black text-white">${getCountdownText()}</span></div>` : ''}
+              <button id="btnTvToggleQr" class="btn-tap px-3 py-2 rounded-xl glass border border-cyan-400/40 text-xs font-bold text-cyan-200">${d.tvPhase==='qr'?'📊 Scores':'📷 QR Code'}</button>
+              <button id="btnTvMute" class="btn-tap p-2 rounded-xl glass text-sm">${state.soundEnabledLocal && d.soundEnabled!==false?'🔊':'🔇'}</button>
+              <button id="btnTvFs" class="btn-tap p-2 rounded-xl glass text-sm">⛶</button>
+              <button id="btnTvToRemote" class="btn-tap px-2.5 py-2 rounded-xl bg-purple-500/20 border border-purple-400/40 text-xs font-bold text-purple-200">Régie</button>
+            </div>
+          </header>
+
+          <main class="flex-1 min-h-0 flex flex-col justify-center overflow-hidden relative">
+            ${renderTvPhase(d, sorted)}
+          </main>
+
+          <footer class="mt-2 glass rounded-2xl px-4 py-2 border border-white/10 flex items-center gap-3 shrink-0 overflow-hidden">
+            <span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[10px] font-black uppercase tracking-widest shrink-0">LIVE</span>
+            <div class="text-sm font-semibold text-slate-100 truncate">${escapeHtml(d.lastEvent?.text || '')}</div>
+          </footer>
+
+          ${showQrCorner ? `
+            <button id="btnCornerQr" class="fixed bottom-16 right-5 z-30 bg-white p-1.5 rounded-2xl shadow-2xl border-2 border-cyan-400/60 hover:scale-105 transition flex flex-col items-center">
+              ${MiniQR.toSVG(getShareUrl('player'), 88, 4)}
+              <span class="text-[9px] font-black text-slate-900 mt-0.5 tracking-wider">${escapeHtml(state.roomCode)}</span>
+            </button>
+          ` : ''}
+        </div>
+      `;
+
+      document.getElementById('btnTvToggleQr').onclick = () => { d.tvPhase = d.tvPhase==='qr'?'leaderboard':'qr'; broadcastFromHub(); };
+      const cqr = document.getElementById('btnCornerQr'); if (cqr) cqr.onclick = () => { d.tvPhase='qr'; broadcastFromHub(); };
+      document.getElementById('btnTvMute').onclick = () => { state.soundEnabledLocal=!state.soundEnabledLocal; ensureAudio(); render(); };
+      document.getElementById('btnTvFs').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); };
+      document.getElementById('btnTvToRemote').onclick = () => { state.screen='remote'; render(); };
+      const clOv = document.getElementById('btnCloseOverlayTv'); if (clOv) clOv.onclick = () => { d.tvPhase='leaderboard'; broadcastFromHub(); };
+      if (d.tvPhase === 'wheel') drawWheelCanvas(d.wheel.slices, state.wheelAngle);
+    }
+
+    function renderTvPhase(d, sorted) {
+      const now = Date.now();
+      if (d.tvPhase === 'qr') {
+        return `
+          <div class="flex flex-col lg:flex-row items-center justify-center gap-8 sm:gap-12 p-4 animate-pop">
+            <div class="bg-white p-3 rounded-3xl shadow-[0_0_60px_rgba(34,211,238,0.35)]">
+              ${MiniQR.toSVG(getShareUrl('player'), 290, 4)}
+            </div>
+            <div class="text-center lg:text-left max-w-lg">
+              <div class="text-xs font-black tracking-[0.25em] uppercase text-cyan-300 mb-2">Scannez pour rejoindre avec votre téléphone</div>
+              <h2 class="font-display text-4xl sm:text-5xl font-black text-white mb-3">REJOINDRE LA SOIRÉE</h2>
+              <div class="inline-flex items-center gap-3 px-6 py-3 rounded-2xl glass-gold mb-4">
+                <span class="text-xs uppercase font-bold text-amber-200">Code :</span>
+                <span class="font-mono text-4xl font-black tracking-widest text-amber-300">${escapeHtml(state.roomCode)}</span>
+              </div>
+              <div class="flex flex-wrap justify-center lg:justify-start gap-2">
+                ${d.players.map(p => `<span class="px-3 py-1 rounded-full text-xs font-bold border ${p.connected?'bg-emerald-500/20 border-emerald-400/50 text-emerald-200':'bg-white/5 border-white/10 text-slate-400'}">${p.emoji} ${escapeHtml(p.name)} ${p.connected?'●':''}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      if (d.tvPhase === 'quiz') return renderTvQuiz(d);
+      if (d.tvPhase === 'buzzer') return renderTvBuzzer(d);
+      if (d.tvPhase === 'whos') return renderTvWhos(d);
+      if (d.tvPhase === 'closest') return renderTvClosest(d);
+      if (d.tvPhase === 'impostor') return renderTvImpostor(d);
+      if (d.tvPhase === 'wheel') return renderTvWheel(d);
+      if (d.tvPhase === 'pause') return `<div class="flex flex-col items-center justify-center text-center animate-pop"><div class="text-7xl mb-4 animate-float">🍾</div><h2 class="font-display text-6xl font-black text-white mb-2">PAUSE</h2><p class="text-xl text-amber-200">${escapeHtml(d.overlayMessage)}</p><button id="btnCloseOverlayTv" class="mt-6 px-5 py-2 rounded-full glass text-xs font-bold">Retour aux scores</button></div>`;
+      if (d.tvPhase === 'countdown10') {
+        const v = state.manualCdVal !== null ? state.manualCdVal : 10;
+        return `<div class="flex flex-col items-center justify-center text-center animate-pop">${v<=0?`<div class="text-7xl mb-4 animate-float">🎆🥂🎆</div><h2 class="font-display text-6xl sm:text-8xl font-black bg-gradient-to-r from-amber-200 via-yellow-400 to-cyan-300 bg-clip-text text-transparent">BONNE ANNÉE 2027 !</h2>`:`<div class="text-sm font-black tracking-[0.35em] uppercase text-amber-300 mb-2">Décompte final</div><div class="font-display text-[10rem] sm:text-[13rem] font-black leading-none text-white drop-shadow-[0_0_50px_rgba(245,200,91,0.7)]">${v}</div>`}<button id="btnCloseOverlayTv" class="mt-6 px-5 py-2 rounded-full glass text-xs font-bold">Fermer</button></div>`;
+      }
+      if (d.tvPhase === 'podium') {
+        const [p1, p2, p3] = sorted;
+        return `<div class="flex flex-col items-center justify-center h-full px-4 animate-pop">
+          <div class="trophy-3d-wrap mb-1"><div class="trophy-3d text-6xl sm:text-7xl drop-shadow-[0_0_25px_rgba(245,200,91,0.8)]">🏆</div></div>
+          <h2 class="font-display text-3xl sm:text-5xl font-black bg-gradient-to-r from-amber-200 via-yellow-400 to-cyan-300 bg-clip-text text-transparent mb-4">PODIUM BARACAS 2027</h2>
+          <div class="flex items-end justify-center gap-4 sm:gap-8 w-full max-w-4xl">
+            ${p2?`<div class="flex-1 flex flex-col items-center"><div class="text-4xl mb-1">${p2.emoji}</div><div class="font-bold text-lg text-white truncate max-w-full">${escapeHtml(p2.name)}</div><div class="text-sm font-black text-slate-300 mb-2">${p2.score} pts</div><div class="w-full h-28 sm:h-36 rounded-t-3xl bg-gradient-to-t from-slate-700 to-slate-400 border-t-4 border-slate-200 flex items-center justify-center font-display text-4xl font-black">2</div></div>`:''}
+            ${p1?`<div class="flex-1 flex flex-col items-center"><div class="text-5xl mb-1 animate-float">${p1.emoji}</div><div class="font-display font-black text-2xl text-amber-300 truncate max-w-full">${escapeHtml(p1.name)}</div><div class="text-base font-black text-amber-200 mb-2">${p1.score} pts</div><div class="w-full h-40 sm:h-52 rounded-t-3xl bg-gradient-to-t from-amber-700 to-amber-400 border-t-4 border-amber-100 glow-gold flex items-center justify-center font-display text-5xl font-black text-slate-950">1</div></div>`:''}
+            ${p3?`<div class="flex-1 flex flex-col items-center"><div class="text-4xl mb-1">${p3.emoji}</div><div class="font-bold text-lg text-white truncate max-w-full">${escapeHtml(p3.name)}</div><div class="text-sm font-black text-orange-200 mb-2">${p3.score} pts</div><div class="w-full h-20 sm:h-28 rounded-t-3xl bg-gradient-to-t from-orange-900 to-orange-500 border-t-4 border-orange-300 flex items-center justify-center font-display text-4xl font-black">3</div></div>`:''}
+          </div>
+          <button id="btnCloseOverlayTv" class="mt-5 px-5 py-2 rounded-xl glass text-xs font-bold">Retour au classement</button>
+        </div>`;
+      }
+      const cols = sorted.length<=6 ? 'grid-cols-2 lg:grid-cols-3' : sorted.length<=8 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2 lg:grid-cols-3';
+      return `<div class="grid ${cols} gap-3 sm:gap-4 content-center h-full py-1">
+        ${sorted.map((p, i) => {
+          const rank = i+1, is1 = rank===1 && p.score>0, showD = p.lastDelta && (now - (p.lastDeltaAt||0) < 4200);
+          const pct = sorted[0]?.score>0 ? Math.max(8, Math.round((Math.max(0,p.score)/sorted[0].score)*100)) : 0;
+          return `<div class="relative rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all duration-500 ${is1?'glass-gold border-amber-400/60':'glass border-white/10'}">
+            ${showD?`<div class="animate-delta absolute top-3 right-3 px-2.5 py-0.5 rounded-full text-sm font-black ${p.lastDelta>0?'bg-emerald-400 text-slate-950':'bg-rose-500 text-white'}">${p.lastDelta>0?'+':''}${p.lastDelta}</div>`:''}
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-3xl shrink-0" style="background:${p.color}28; border:2px solid ${p.color}88;">
+                  ${p.emoji}
+                  ${p.connected?`<span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-night"></span>`:''}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-display text-lg sm:text-xl font-extrabold text-white truncate">${escapeHtml(p.name)}</div>
+                  <div class="text-xs text-slate-400">${p.wins||0} vic. ${p.streak>=2?'🔥':''}</div>
+                </div>
+              </div>
+              <div class="text-2xl sm:text-3xl font-black ${is1?'text-amber-300 animate-float':'text-slate-400'}">${is1?'👑':rank===2&&p.score>0?'🥈':rank===3&&p.score>0?'🥉':`#${rank}`}</div>
+            </div>
+            <div class="mt-3 flex items-end justify-between gap-3">
+              <div class="h-1.5 flex-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${p.color};"></div></div>
+              <div class="text-right leading-none"><span class="font-display text-4xl sm:text-5xl font-black tabular-nums ${is1?'text-amber-300':'text-white'}">${p.score||0}</span><span class="text-[11px] font-bold text-slate-400 ml-1">PTS</span></div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    }
+
+    function renderTvQuiz(d) {
+      const qz = d.quiz;
+      if (qz.status==='idle') return `<div class="text-center"><div class="text-6xl mb-3">🧠</div><h2 class="font-display text-4xl font-black">BARACAS QUIZ</h2><p class="text-slate-300 mt-2">En attente de la Régie Hôte…</p></div>`;
+      if (qz.status==='leaderboard' || qz.status==='podium') {
+        const ranks = d.players.map(p => ({ p, pts: qz.scores?.[p.id]?.pts||0, streak: qz.scores?.[p.id]?.streak||0 })).sort((a,b)=>b.pts-a.pts);
+        return `<div class="max-w-3xl mx-auto w-full animate-pop"><h2 class="font-display text-3xl sm:text-4xl font-black text-center text-amber-300 mb-5">${qz.status==='podium'?'🏆 PODIUM BARACAS QUIZ':'📊 CLASSEMENT DU QUIZ'}</h2><div class="space-y-2.5">${ranks.slice(0,6).map((r,i)=>`<div class="glass rounded-2xl px-5 py-3 flex items-center justify-between ${i===0?'glass-gold':''}"><div class="flex items-center gap-3"><span class="font-display text-2xl font-black w-8">${i===0?'🥇':i===1?'🥈':i===2?'🥉':`#${i+1}`}</span><span class="text-3xl">${r.p.emoji}</span><span class="font-display text-xl font-bold text-white">${escapeHtml(r.p.name)}</span>${r.streak>=2?`<span class="text-xs px-2 py-0.5 rounded-full bg-orange-500/30 text-orange-200 font-bold">🔥 x${r.streak}</span>`:''}</div><span class="font-mono text-2xl font-black text-amber-300">${r.pts} pts</span></div>`).join('')}</div></div>`;
+      }
+      const cur = qz.questions[qz.index]; if (!cur) return '';
+      const resps = Object.values(d.responses).filter(r => r.roundId === qz.roundId);
+      const counts = [0,0,0,0]; resps.forEach(r => { if (r.choice>=0 && r.choice<4) counts[r.choice]++; });
+      const left = Math.max(0, Math.ceil((qz.timerEndsAt - Date.now())/1000));
+      const tiles = [
+        { bg:'from-rose-600 to-red-500', shape:'▲' },
+        { bg:'from-blue-600 to-cyan-500', shape:'◆' },
+        { bg:'from-amber-500 to-yellow-400 text-slate-950', shape:'●' },
+        { bg:'from-emerald-600 to-green-500', shape:'■' }
+      ];
+      return `<div class="flex flex-col h-full justify-between py-2 gap-3 animate-pop">
+        <div class="flex items-center justify-between">
+          <span class="px-3.5 py-1.5 rounded-full glass text-xs font-black text-cyan-300">Q ${qz.index+1}/${qz.total} · ${escapeHtml(cur.theme)}</span>
+          <div class="flex items-center gap-3">
+            <span class="px-3.5 py-1.5 rounded-full glass text-sm font-black text-white">${resps.length} réponse${resps.length>1?'s':''}</span>
+            ${qz.status==='question'?`<div id="quizTimerNum" class="w-14 h-14 rounded-full bg-amber-400 text-slate-950 font-display text-2xl font-black flex items-center justify-center glow-gold">${left}</div>`:''}
+          </div>
+        </div>
+        <div class="glass rounded-3xl p-5 sm:p-7 text-center border border-white/15"><h2 class="font-display text-2xl sm:text-4xl font-black text-white leading-tight">${escapeHtml(cur.q)}</h2></div>
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 flex-1 max-h-[42vh]">
+          ${cur.a.map((opt, idx) => {
+            const isRev = qz.status==='reveal', isRight = idx===cur.c;
+            const pct = resps.length ? Math.round((counts[idx]/resps.length)*100) : 0;
+            return `<div class="rounded-3xl p-4 sm:p-5 bg-gradient-to-br ${tiles[idx].bg} flex items-center gap-3 transition-all ${isRev && !isRight?'opacity-30 grayscale':isRev && isRight?'ring-4 ring-white scale-[1.02]':''}">
+              <span class="text-2xl sm:text-3xl font-black shrink-0">${tiles[idx].shape}</span>
+              <span class="font-display text-lg sm:text-2xl font-extrabold flex-1 leading-tight">${escapeHtml(opt)}</span>
+              ${isRev?`<span class="text-2xl font-black">${counts[idx]} <span class="text-xs">(${pct}%)</span></span>`:''}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+
+    function renderTvBuzzer(d) {
+      const bz = d.buzzer;
+      const list = Object.values(d.buzzes).filter(b => b.roundId === bz.roundId).sort((a,b)=>a.at-b.at);
+      if (bz.status === 'buzzed') {
+        const t0 = list[0]?.at || bz.winnerAt;
+        return `<div class="flex flex-col items-center justify-center text-center animate-pop">
+          <div class="text-sm font-black uppercase tracking-[0.3em] text-rose-400 mb-2">🚨 PREMIER À BUZZER !</div>
+          <div class="text-8xl mb-2 animate-float">${bz.winnerEmoji}</div>
+          <h2 class="font-display text-5xl sm:text-7xl font-black text-white mb-3">${escapeHtml(bz.winnerName)}</h2>
+          <div class="flex flex-wrap justify-center gap-2">
+            ${list.slice(1,4).map((b, i) => `<span class="glass px-3 py-1 rounded-full text-xs font-bold text-slate-300">${i+2}. ${b.playerEmoji} ${escapeHtml(b.playerName)} <span class="text-cyan-300">+${((b.at-t0)/1000).toFixed(2)}s</span></span>`).join('')}
+          </div>
+        </div>`;
+      }
+      return `<div class="flex flex-col items-center justify-center text-center"><div class="w-40 h-40 rounded-full bg-gradient-to-br from-rose-500 to-red-700 flex items-center justify-center text-6xl shadow-2xl ${bz.status==='armed'?'animate-buzz':'opacity-50'} mb-6">🚨</div><h2 class="font-display text-5xl font-black text-white mb-2">LE BUZZER</h2><p class="text-xl text-cyan-300 font-bold">${bz.status==='armed'?'À VOS TÉLÉPHONES — BUZZEZ !':'En attente de la Régie…'}</p></div>`;
+    }
+
+    function renderTvWhos(d) {
+      const wh = d.whos, resps = Object.values(d.responses).filter(r => r.roundId === wh.roundId);
+      const counts = {}; d.players.forEach(p => counts[p.id]=0); resps.forEach(r => { if (r.targetId) counts[r.targetId]=(counts[r.targetId]||0)+1; });
+      const max = Math.max(1, ...Object.values(counts));
+      return `<div class="max-w-4xl mx-auto w-full flex flex-col gap-5 animate-pop">
+        <div class="text-center"><span class="px-3.5 py-1 rounded-full glass text-xs font-black text-pink-300 uppercase">😂 Vote Secret</span><h2 class="font-display text-3xl sm:text-5xl font-black text-white mt-3">${escapeHtml(wh.question)}</h2><div class="text-sm font-bold text-cyan-300 mt-2">${resps.length} votes</div></div>
+        ${wh.status==='reveal'?`<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${d.players.map(p=>({p,v:counts[p.id]||0})).sort((a,b)=>b.v-a.v).filter(x=>x.v>0).slice(0,6).map((x,i)=>`<div class="glass rounded-2xl p-3.5 ${i===0?'glass-gold':''}"><div class="flex justify-between mb-1.5"><span class="font-bold text-lg text-white">${x.p.emoji} ${escapeHtml(x.p.name)} ${i===0?'👑':''}</span><span class="font-mono text-xl font-black text-amber-300">${x.v}</span></div><div class="h-3 rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.round((x.v/max)*100)}%; background:${x.p.color};"></div></div></div>`).join('')}</div>`:`<div class="text-center text-slate-400 text-lg py-6">Votez discrètement sur vos téléphones !</div>`}
+      </div>`;
+    }
+
+    function renderTvClosest(d) {
+      const cl = d.closest, resps = Object.values(d.responses).filter(r => r.roundId===cl.roundId && typeof r.value==='number');
+      const ranked = resps.map(r => ({ ...r, p: d.players.find(x=>x.id===r.playerId), diff: Math.abs(r.value-cl.answer) })).filter(x=>x.p).sort((a,b)=>a.diff-b.diff);
+      return `<div class="max-w-4xl mx-auto w-full flex flex-col gap-4 animate-pop">
+        <div class="text-center"><span class="px-3.5 py-1 rounded-full glass text-xs font-black text-cyan-300 uppercase">🎯 Au Plus Près</span><h2 class="font-display text-2xl sm:text-4xl font-black text-white mt-3">${escapeHtml(cl.question)}</h2>
+        ${cl.status==='reveal'?`<div class="mt-4 inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl glass-gold"><span class="text-xs font-bold text-amber-200 uppercase">Vraie réponse :</span><span class="font-display text-4xl font-black text-amber-300">${cl.answer} ${escapeHtml(cl.unit)}</span></div>`:`<div class="text-sm font-bold text-amber-300 mt-2">${resps.length} estimations reçues</div>`}</div>
+        ${cl.status==='reveal'?`<div class="space-y-2">${ranked.slice(0,6).map((x,i)=>`<div class="glass rounded-2xl px-4 py-2.5 flex justify-between items-center ${i===0?'glass-gold':''}"><div class="flex items-center gap-3"><span class="font-black w-7">${i===0?'🥇':i===1?'🥈':i===2?'🥉':`#${i+1}`}</span><span class="text-2xl">${x.p.emoji}</span><span class="font-bold text-white">${escapeHtml(x.p.name)}</span></div><div><span class="font-mono text-xl font-black text-cyan-300">${x.value} ${escapeHtml(cl.unit)}</span><span class="text-xs text-slate-400 ml-2">${x.diff===0?'🎯 EXACT !':`écart ${x.diff}`}</span></div></div>`).join('')}</div>`:''}
+      </div>`;
+    }
+
+    function renderTvImpostor(d) {
+      const im = d.impostor;
+      if (im.status==='idle') return `<div class="text-center"><div class="text-6xl mb-3">🕵️</div><h2 class="font-display text-4xl font-black">L'IMPOSTEUR</h2></div>`;
+      const left = im.status==='debate' ? Math.max(0, Math.ceil((im.timerEndsAt-Date.now())/1000)) : 0;
+      const ord = (im.orderIds||[]).map(id => d.players.find(p=>p.id===id)).filter(Boolean);
+      return `<div class="max-w-4xl mx-auto w-full text-center flex flex-col gap-4 animate-pop">
+        <span class="mx-auto px-4 py-1 rounded-full glass text-xs font-black text-purple-300 uppercase">🕵️ L'Imposteur</span>
+        <h2 class="font-display text-3xl sm:text-5xl font-black text-white">${im.status==='roles'?'Regardez votre mot secret sur votre téléphone !':im.status==='debate'?'Donnez votre indice en 1 mot !':im.status==='voting'?'Votez sur vos téléphones !':`FIN : ${im.winner==='civils'?'LES CIVILS GAGNENT 🎉':"L'IMPOSTEUR GAGNE 🕵️"}`}</h2>
+        ${im.status==='debate'?`<div id="impTimerNum" class="font-mono text-6xl font-black text-amber-300">${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</div>`:''}
+        ${im.status==='reveal'?`<div class="glass rounded-3xl p-5 flex justify-center gap-8"><div><div class="text-xs text-slate-400 uppercase">Civil</div><div class="text-3xl font-black text-emerald-300">${escapeHtml(im.civilWord)}</div></div><div><div class="text-xs text-slate-400 uppercase">Imposteur</div><div class="text-3xl font-black text-rose-300">${escapeHtml(im.impostorWord)}</div></div></div>`:`<div class="flex flex-wrap justify-center gap-2">${ord.map((p,i)=>`<span class="glass px-3.5 py-2 rounded-2xl text-sm font-bold"><span class="text-amber-300 mr-1">${i+1}.</span>${p.emoji} ${escapeHtml(p.name)}</span>`).join('')}</div>`}
+      </div>`;
+    }
+
+    function renderTvWheel(d) {
+      return `<div class="flex flex-col lg:flex-row items-center justify-center gap-8 animate-pop">
+        <div class="relative"><div class="absolute -top-4 left-1/2 -translate-x-1/2 text-3xl z-10">🔻</div><canvas id="tvWheelCanvas" width="340" height="340" class="rounded-full shadow-[0_0_50px_rgba(168,85,247,0.45)] border-4 border-amber-400/70"></canvas></div>
+        <div class="text-center lg:text-left max-w-sm"><div class="text-xs font-black uppercase text-purple-300 mb-2">🎡 Roulette des Gages & Bonus</div><h2 class="font-display text-3xl font-black text-white mb-2">${d.wheel?.lastResult?escapeHtml(d.wheel.lastResult.label):'Prêt à tourner !'}</h2>${d.wheel?.lastResult?.playerName?`<div class="text-lg font-bold text-amber-300">Pour : ${escapeHtml(d.wheel.lastResult.playerName)}</div>`:''}</div>
+      </div>`;
+    }
+
+    // --- RENDU : JOUEUR (TÉLÉPHONE) ---
+    function renderPlayer() {
+      const d = state.data;
+      if (!d) {
+        document.getElementById('app').innerHTML = `<div class="min-h-dvh flex flex-col items-center justify-center p-6 text-center gap-4"><div class="text-5xl animate-pulse">📡</div><div class="font-display text-xl font-bold text-white">Connexion à la salle ${escapeHtml(state.roomCode)}…</div><div class="text-xs text-slate-400">${escapeHtml(state.peerError || 'Recherche du Hub TV PeerJS…')}</div><button id="btnRetryP" class="btn-tap px-5 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">Forcer reconnexion</button></div>`;
+        document.getElementById('btnRetryP').onclick = () => connectNetwork();
+        return;
+      }
+      const me = d.players.find(p => p.id === state.myPlayerId);
+      if (!me) {
+        document.getElementById('app').innerHTML = `<div class="min-h-dvh flex flex-col justify-center p-4 max-w-md mx-auto w-full animate-pop">
+          <div class="text-center mb-5"><div class="text-xs font-black uppercase text-cyan-300">Salle ${escapeHtml(state.roomCode)}</div><h1 class="font-display text-3xl font-black text-white">Qui es-tu ? 🎉</h1></div>
+          <div class="glass rounded-3xl p-4 mb-4"><div class="text-xs font-bold uppercase text-slate-400 mb-2">Pseudos existants</div><div class="grid grid-cols-2 gap-2">${d.players.map(p=>`<button data-pick-me="${p.id}" class="btn-tap flex items-center gap-2 p-2.5 rounded-2xl bg-white/5 hover:bg-cyan-500/20 border border-white/10"><span class="text-2xl">${p.emoji}</span><span class="text-sm font-bold text-white truncate">${escapeHtml(p.name)}</span></button>`).join('')}</div></div>
+          <div class="glass rounded-3xl p-4 space-y-3"><div class="text-xs font-bold uppercase text-slate-400">Nouveau joueur</div><input id="joinNameInp" type="text" placeholder="Ton prénom" value="${escapeHtml(state.myName)}" class="w-full bg-slate-950 border border-white/15 rounded-xl px-4 py-3 text-white font-bold"/><div class="flex flex-wrap gap-1.5">${PLAYER_EMOJIS.slice(0,10).map(e=>`<button data-pe="${e}" class="btn-tap w-9 h-9 rounded-xl text-xl border ${state.myEmoji===e?'bg-amber-400/30 border-amber-400':'bg-white/5 border-white/10'}">${e}</button>`).join('')}</div><button id="btnJoinNew" class="btn-tap w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-black">🚀 Rejoindre</button></div>
+        </div>`;
+        document.querySelectorAll('[data-pick-me]').forEach(b => b.onclick = () => {
+          const p = d.players.find(x=>x.id===b.dataset.pickMe); if (!p) return;
+          ensureAudio(); playSound('pop'); state.myPlayerId=p.id; state.myName=p.name; state.myEmoji=p.emoji;
+          ls.set('bg27_myPlayerId', p.id); ls.set('bg27_myName', p.name); ls.set('bg27_myEmoji', p.emoji);
+          dispatchPlayerAction('JOIN', { playerId: p.id, name: p.name, emoji: p.emoji }); render();
+        });
+        document.querySelectorAll('[data-pe]').forEach(b => b.onclick = () => { state.myEmoji=b.dataset.pe; state.myName=document.getElementById('joinNameInp').value; render(); });
+        document.getElementById('btnJoinNew').onclick = () => {
+          const name = document.getElementById('joinNameInp').value.trim(); if (!name) return showToast('Entre ton prénom !','error');
+          ensureAudio(); playSound('pop'); const id = `p_${Date.now()}`;
+          state.myPlayerId=id; state.myName=name; ls.set('bg27_myPlayerId', id); ls.set('bg27_myName', name); ls.set('bg27_myEmoji', state.myEmoji);
+          dispatchPlayerAction('JOIN', { playerId: id, name, emoji: state.myEmoji }); render();
+        };
+        return;
+      }
+
+      const sorted = getSortedPlayers(), myRank = sorted.findIndex(x=>x.id===me.id)+1;
+      document.getElementById('app').innerHTML = `<div class="min-h-dvh flex flex-col max-w-md mx-auto w-full p-4 justify-between gap-4">
+        <header class="glass rounded-2xl px-4 py-3 flex items-center justify-between">
+          <div class="flex items-center gap-2.5"><span class="text-2xl">${me.emoji}</span><div><div class="font-bold text-white leading-tight">${escapeHtml(me.name)}</div><div class="text-[11px] text-amber-300 font-semibold">#${myRank} · ${me.score||0} pts</div></div></div>
+          <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full ${state.peerStatus==='connected'?'bg-emerald-400':'bg-rose-500 animate-pulse'}"></span><button id="btnChMe" class="btn-tap px-2.5 py-1 rounded-lg bg-white/10 text-[10px] font-bold">Changer</button></div>
+        </header>
+        <main class="flex-1 flex flex-col justify-center">${renderPlayerBody(d, me, myRank)}</main>
+        <footer class="glass rounded-2xl p-2 flex items-center justify-around">${REACTION_EMOJIS.map(e=>`<button data-react="${e}" class="btn-tap text-2xl p-1.5 rounded-xl hover:bg-white/10">${e}</button>`).join('')}</footer>
+      </div>`;
+      document.getElementById('btnChMe').onclick = () => { state.myPlayerId=null; ls.del('bg27_myPlayerId'); render(); };
+      document.querySelectorAll('[data-react]').forEach(b => b.onclick = () => { ensureAudio(); sendEmojiBroadcast(b.dataset.react); });
+      bindPlayerEvents(d, me);
+    }
+
+    function renderPlayerBody(d, me, myRank) {
+      if (d.tvPhase==='quiz' && d.quiz?.status==='question') {
+        const qz = d.quiz, cur = qz.questions[qz.index];
+        if (d.responses[`${qz.roundId}__${me.id}`]) return `<div class="glass rounded-3xl p-8 text-center animate-pop"><div class="text-6xl mb-3">🔒</div><h2 class="font-display text-2xl font-black text-emerald-300">Réponse verrouillée !</h2></div>`;
+        const tiles = [{ bg:'bg-rose-600', s:'▲' }, { bg:'bg-blue-600', s:'◆' }, { bg:'bg-amber-400 text-slate-950', s:'●' }, { bg:'bg-emerald-600', s:'■' }];
+        return `<div class="flex flex-col gap-3">${cur?`<div class="glass rounded-2xl p-3 text-center font-bold text-sm text-white">${escapeHtml(cur.q)}</div>`:''}<div class="grid grid-cols-2 gap-3 h-[50dvh]">${tiles.map((t,i)=>`<button data-qc="${i}" class="btn-tap rounded-3xl ${t.bg} flex flex-col items-center justify-center p-3 shadow-xl"><span class="text-4xl font-black">${t.s}</span>${cur?`<span class="text-xs font-extrabold mt-2 text-center leading-tight">${escapeHtml(cur.a[i])}</span>`:''}</button>`).join('')}</div></div>`;
+      }
+      if (d.tvPhase==='buzzer') {
+        const bz = d.buzzer, locked = (bz.lockedOutIds||[]).includes(me.id), win = bz.status==='buzzed' && bz.winnerId===me.id;
+        return `<div class="flex flex-col items-center gap-4"><button id="btnPBuzz" ${bz.status!=='armed'||locked?'disabled':''} class="btn-tap w-64 h-64 rounded-full font-display text-4xl font-black shadow-2xl border-8 ${win?'bg-emerald-500 border-emerald-200 text-slate-950':locked?'bg-slate-800 border-slate-700 text-slate-500':bz.status==='armed'?'bg-gradient-to-br from-rose-500 to-red-700 border-rose-300 text-white animate-buzz':'bg-slate-800 border-slate-600 text-slate-400'}">${win?'PREMIER !':locked?'BLOQUÉ':bz.status==='armed'?'BUZZ !':'ATTENTE'}</button></div>`;
+      }
+      if (d.tvPhase==='whos' && d.whos?.status==='voting') {
+        if (d.responses[`${d.whos.roundId}__${me.id}`]) return `<div class="glass rounded-3xl p-8 text-center"><div class="text-5xl mb-2">🤫</div><div class="font-bold text-pink-300">Vote secret envoyé !</div></div>`;
+        return `<div class="space-y-3"><div class="glass rounded-2xl p-4 text-center font-bold">${escapeHtml(d.whos.question)}</div><div class="grid grid-cols-2 gap-2">${d.players.filter(p=>p.id!==me.id).map(p=>`<button data-wt="${p.id}" class="btn-tap glass rounded-2xl p-3 flex items-center gap-2"><span class="text-2xl">${p.emoji}</span><span class="text-sm font-bold truncate">${escapeHtml(p.name)}</span></button>`).join('')}</div></div>`;
+      }
+      if (d.tvPhase==='closest' && d.closest?.status==='guessing') {
+        const resp = d.responses[`${d.closest.roundId}__${me.id}`];
+        if (resp) return `<div class="glass rounded-3xl p-8 text-center"><div class="text-5xl mb-2">🎯</div><div class="font-display text-2xl font-black text-cyan-300">${resp.value} ${escapeHtml(d.closest.unit)}</div></div>`;
+        return `<div class="glass rounded-3xl p-5 space-y-4"><div class="text-center font-bold">${escapeHtml(d.closest.question)}</div><input id="clInp" type="number" inputmode="numeric" placeholder="Ton estimation…" class="w-full bg-slate-950 border border-cyan-400/50 rounded-2xl px-4 py-4 text-center font-display text-3xl font-black text-cyan-300"/><button id="btnClSend" class="btn-tap w-full py-4 rounded-2xl bg-cyan-400 text-slate-950 font-black">Valider</button></div>`;
+      }
+      if (d.tvPhase==='impostor' && d.impostor?.status!=='idle') {
+        const im = d.impostor, myWord = im.whiteId===me.id?'??? (Mr. White !)':(im.impostorIds||[]).includes(me.id)?im.impostorWord:im.civilWord;
+        return `<div class="glass rounded-3xl p-6 text-center space-y-3"><div class="text-xs font-black uppercase text-purple-300">Carte secrète</div><button id="btnHoldSec" class="no-select w-full h-44 rounded-3xl bg-gradient-to-br from-purple-600/40 to-slate-900 border-2 border-purple-400/60 flex flex-col items-center justify-center p-4">${state.holdingSecret?`<div class="text-xs text-amber-300 font-bold mb-1">TON MOT :</div><div class="font-display text-3xl font-black text-white">${escapeHtml(myWord)}</div>`:`<div class="text-4xl mb-2">👁️</div><div class="font-bold text-sm">MAINTIENS APPUYÉ</div>`}</button></div>`;
+      }
+      return `<div class="glass rounded-3xl p-6 text-center space-y-3"><div class="text-6xl animate-float">${myRank===1?'👑':me.emoji}</div><div class="font-display text-5xl font-black text-amber-300">#${myRank}</div><div class="text-sm text-slate-300">${me.score||0} pts · Envoie des réactions en bas 🎉</div></div>`;
+    }
+
+    function bindPlayerEvents(d, me) {
+      document.querySelectorAll('[data-qc]').forEach(b => b.onclick = () => { ensureAudio(); playSound('lock'); navigator.vibrate?.(40); dispatchPlayerAction('RESPONSE', { roundId: d.quiz.roundId, playerId: me.id, choice: Number(b.dataset.qc) }); });
+      const bz = document.getElementById('btnPBuzz'); if (bz) bz.onclick = () => { ensureAudio(); playSound('buzz'); navigator.vibrate?.(120); dispatchPlayerAction('BUZZ', { playerId: me.id, playerName: me.name, playerEmoji: me.emoji }); };
+      document.querySelectorAll('[data-wt]').forEach(b => b.onclick = () => { ensureAudio(); playSound('lock'); dispatchPlayerAction('RESPONSE', { roundId: d.whos.roundId, playerId: me.id, targetId: b.dataset.wt }); });
+      const cl = document.getElementById('btnClSend'); if (cl) cl.onclick = () => { const v = Number(document.getElementById('clInp').value); if (!Number.isNaN(v)) { ensureAudio(); playSound('lock'); dispatchPlayerAction('RESPONSE', { roundId: d.closest.roundId, playerId: me.id, value: v }); } };
+      const hs = document.getElementById('btnHoldSec'); if (hs) { hs.onpointerdown=()=>{state.holdingSecret=true;render();}; hs.onpointerup=hs.onpointerleave=hs.onpointercancel=()=>{state.holdingSecret=false;render();}; }
+    }
+
+    // --- RENDU : RÉGIE HÔTE ---
+    function renderRemote() {
+      const d = state.data;
+      if (!d) {
+        document.getElementById('app').innerHTML = `<div class="min-h-dvh flex flex-col items-center justify-center p-6 text-center gap-4"><div class="text-5xl animate-pulse">🎛️</div><div class="font-display text-xl font-bold">Connexion à la Régie ${escapeHtml(state.roomCode)}…</div><button id="btnRetryR" class="btn-tap px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">Forcer reconnexion</button></div>`;
+        document.getElementById('btnRetryR').onclick = () => connectNetwork();
+        return;
+      }
+      const tabs = [{id:'scores',i:'⚡',l:'Scores'},{id:'games',i:'🎮',l:'Jeux'},{id:'qr',i:'📷',l:'QR/+1'},{id:'tv',i:'🎛️',l:'TV/FX'},{id:'settings',i:'⚙️',l:'Réglages'}];
+      document.getElementById('app').innerHTML = `<div class="min-h-dvh flex flex-col max-w-2xl mx-auto w-full pb-24">
+        <header class="sticky top-0 z-30 glass border-b border-white/10 px-4 py-3 flex items-center justify-between">
+          <div><div class="font-display font-black text-base text-white flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full ${state.peerStatus==='connected'?'bg-emerald-400':'bg-amber-400'}"></span>RÉGIE · ${escapeHtml(state.roomCode)}</div><div class="text-[11px] text-cyan-300 font-semibold">${getActiveGame().icon} ${escapeHtml(getActiveGameName())} ${d.doublePoints?'· x2':''}</div></div>
+          <button id="btnRToTv" class="btn-tap px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-bold">📺 TV</button>
+        </header>
+        <main class="flex-1 p-4 space-y-4">
+          ${state.remoteTab==='scores'?renderRemoteScores(d):state.remoteTab==='games'?renderRemoteGames(d):state.remoteTab==='qr'?renderRemoteQr(d):state.remoteTab==='tv'?renderRemoteTv(d):renderRemoteSettings(d)}
+        </main>
+        <nav class="fixed bottom-0 left-0 right-0 z-40 glass border-t border-white/10 px-1 py-2"><div class="max-w-2xl mx-auto grid grid-cols-5 gap-1">${tabs.map(t=>`<button data-rtab="${t.id}" class="btn-tap flex flex-col items-center py-1.5 rounded-xl text-[10px] font-bold ${state.remoteTab===t.id?'bg-amber-400/20 text-amber-300':'text-slate-400'}"><span class="text-lg leading-none mb-0.5">${t.i}</span><span>${t.l}</span></button>`).join('')}</div></nav>
+      </div>`;
+      document.getElementById('btnRToTv').onclick = () => { state.screen='tv'; render(); };
+      document.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { state.remoteTab=b.dataset.rtab; render(); });
+      bindRemoteEvents(d);
+    }
+
+    function renderRemoteScores(d) {
+      const sorted = getSortedPlayers();
+      return `<div class="glass rounded-2xl p-3 flex flex-wrap gap-2">
+        <select id="selG" class="flex-1 bg-slate-950 border border-white/15 rounded-xl px-3 py-2 text-sm font-bold text-white">${DEFAULT_GAMES.map(g=>`<option value="${g.id}" ${g.id===d.activeGameId?'selected':''}>${g.icon} ${escapeHtml(g.name)}</option>`).join('')}</select>
+        <button id="btnDbl" class="btn-tap px-3 py-2 rounded-xl text-xs font-black ${d.doublePoints?'bg-amber-400 text-slate-950':'bg-white/10'}">${d.doublePoints?'🔥 x2':'x2'}</button>
+        <button id="btnUndo" class="btn-tap px-3 py-2 rounded-xl bg-white/10 text-xs font-bold">↩️</button>
+      </div>
+      <div class="space-y-2">${sorted.map((p,i)=>`<div class="glass rounded-2xl p-3"><div class="flex justify-between items-center mb-2"><div class="flex items-center gap-2"><span class="text-xs font-black text-slate-400">#${i+1}</span><span class="text-2xl">${p.emoji}</span><span class="font-bold text-white">${escapeHtml(p.name)}</span>${p.connected?`<span class="w-2 h-2 rounded-full bg-emerald-400"></span>`:''}</div><span class="font-display text-2xl font-black text-amber-300">${p.score||0}</span></div><div class="grid grid-cols-6 gap-1.5">${[-1,1,2,3,5].map(v=>`<button data-d="${v}" data-pid="${p.id}" class="btn-tap py-2 rounded-xl text-xs font-black ${v<0?'bg-rose-500/20 text-rose-200':'bg-emerald-500/20 text-emerald-200'}">${v>0?'+':''}${v}</button>`).join('')}<button data-cpid="${p.id}" class="btn-tap py-2 rounded-xl bg-white/10 text-xs font-bold">±</button></div></div>`).join('')}</div>
+      <div class="glass rounded-2xl p-4 space-y-2"><div class="font-display font-bold text-sm">🏁 Classement de manche (Mario Kart / Flip 7 / Perudo)</div>${sorted.map((_,i)=>`<div class="flex items-center gap-2"><span class="w-8 text-xs font-black text-amber-300">${i+1}e</span><select data-rpos="${i}" class="flex-1 bg-slate-950 border border-white/15 rounded-xl px-2 py-2 text-xs text-white"><option value="">-- Joueur --</option>${d.players.map(p=>`<option value="${p.id}" ${state.draftRanks[i]===p.id?'selected':''}>${p.emoji} ${escapeHtml(p.name)}</option>`).join('')}</select></div>`).join('')}<button id="btnApplyRanks" class="btn-tap w-full py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-sm">Valider la manche</button></div>
+      <div class="glass rounded-2xl p-4 space-y-2"><div class="font-display font-bold text-sm">🥤 Beer Pong (Équipe gagnante)</div><div class="flex flex-wrap gap-1.5">${d.players.map(p=>`<button data-tbp="${p.id}" class="btn-tap px-3 py-1.5 rounded-xl text-xs font-bold border ${state.teamA.has(p.id)?'bg-emerald-500/30 border-emerald-400 text-emerald-100':'bg-white/5 border-white/10'}">${p.emoji} ${escapeHtml(p.name)}</button>`).join('')}</div><button id="btnTeamWin" class="btn-tap w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">+${state.teamPts} pts aux joueurs sélectionnés</button></div>`;
+    }
+
+    function renderRemoteGames(d) {
+      const panels = [{id:'quiz',l:'🧠 Quiz'},{id:'buzzer',l:'🚨 Buzzer'},{id:'whos',l:'😂 Qui ?'},{id:'closest',l:'🎯 Près'},{id:'impostor',l:'🕵️ Imposteur'},{id:'wheel',l:'🎡 Roue'}];
+      return `<div class="flex gap-1.5 overflow-x-auto pb-1">${panels.map(p=>`<button data-gp="${p.id}" class="btn-tap shrink-0 px-3 py-2 rounded-xl text-xs font-bold ${state.activeGamePanel===p.id?'bg-cyan-400 text-slate-950':'glass text-slate-300'}">${p.l}</button>`).join('')}</div>
+      ${state.activeGamePanel==='quiz'?`<div class="glass rounded-2xl p-4 space-y-3"><h3 class="font-display font-bold text-base">🧠 Baracas Quiz (66+ questions)</h3><div class="grid grid-cols-2 gap-2"><select id="qzT" class="bg-slate-950 border border-white/15 rounded-xl px-2 py-2 text-xs text-white"><option value="MIX">🎲 Mix Aléatoire</option>${QUIZ_THEMES.map(t=>`<option value="${escapeHtml(t)}" ${state.quizSetupTheme===t?'selected':''}>${escapeHtml(t)}</option>`).join('')}</select><select id="qzC" class="bg-slate-950 border border-white/15 rounded-xl px-2 py-2 text-xs text-white"><option value="5">5 q.</option><option value="10" selected>10 q.</option><option value="15">15 q.</option><option value="999">Toutes</option></select></div><button id="btnQzS" class="btn-tap w-full py-3 rounded-xl bg-cyan-400 text-slate-950 font-black text-sm">Lancer le Quiz</button><div class="grid grid-cols-2 gap-2"><button id="btnQzR" class="btn-tap py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">Révéler</button><button id="btnQzB" class="btn-tap py-2.5 rounded-xl bg-purple-500/30 text-purple-100 font-bold text-xs">Classement</button><button id="btnQzN" class="btn-tap py-2.5 rounded-xl bg-emerald-500/30 text-emerald-100 font-bold text-xs">Suivante ⏭</button><button id="btnQzI" class="btn-tap py-2.5 rounded-xl bg-amber-400/20 text-amber-200 font-bold text-xs">🏆 Injecter pts</button></div></div>`:''}
+      ${state.activeGamePanel==='buzzer'?`<div class="glass rounded-2xl p-4 space-y-2.5"><h3 class="font-display font-bold">🚨 Le Buzzer</h3><button id="btnBzA" class="btn-tap w-full py-3.5 rounded-xl bg-rose-500 text-white font-black text-sm">Activer Buzzer TV</button><div class="grid grid-cols-2 gap-2"><button id="btnBzOk" class="btn-tap py-3 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">✅ Bonne rép</button><button id="btnBzFl" class="btn-tap py-3 rounded-xl bg-amber-500/30 text-amber-100 font-bold text-xs">❌ Raté (rouvrir)</button></div><button id="btnBzRs" class="btn-tap w-full py-2.5 rounded-xl bg-white/10 text-xs font-bold">Reset Buzzers</button></div>`:''}
+      ${state.activeGamePanel==='whos'?`<div class="glass rounded-2xl p-4 space-y-2.5"><h3 class="font-display font-bold">😂 Qui est le plus… ?</h3><input id="whQ" placeholder="Question perso (vide = aléatoire)" class="w-full bg-slate-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white"/><div class="grid grid-cols-2 gap-2"><button id="btnWhS" class="btn-tap py-3 rounded-xl bg-pink-500 text-white font-black text-xs">Lancer Vote</button><button id="btnWhR" class="btn-tap py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">Révéler</button></div></div>`:''}
+      ${state.activeGamePanel==='closest'?`<div class="glass rounded-2xl p-4 space-y-2.5"><h3 class="font-display font-bold">🎯 Au Plus Près</h3><div class="grid grid-cols-2 gap-2"><button id="btnClS" class="btn-tap py-3 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">Nouvelle Question</button><button id="btnClR" class="btn-tap py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">Révéler Échelle</button></div></div>`:''}
+      ${state.activeGamePanel==='impostor'?`<div class="glass rounded-2xl p-4 space-y-2.5"><h3 class="font-display font-bold">🕵️ L'Imposteur</h3><button id="btnImS" class="btn-tap w-full py-3 rounded-xl bg-purple-500 text-white font-black text-sm">Distribuer les mots</button><div class="grid grid-cols-3 gap-2"><button id="btnImD" class="btn-tap py-2.5 rounded-xl bg-white/10 text-xs font-bold">Débat 2m</button><button id="btnImV" class="btn-tap py-2.5 rounded-xl bg-cyan-500/30 text-xs font-bold">Vote</button><button id="btnImR" class="btn-tap py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black">Révéler</button></div></div>`:''}
+      ${state.activeGamePanel==='wheel'?`<div class="glass rounded-2xl p-4 space-y-2.5"><h3 class="font-display font-bold">🎡 Roulette Gages & Bonus</h3><select id="wTarget" class="w-full bg-slate-950 border border-white/15 rounded-xl px-3 py-2 text-sm text-white"><option value="">-- Libre --</option>${d.players.map(p=>`<option value="${p.id}">${p.emoji} ${escapeHtml(p.name)}</option>`).join('')}</select><button id="btnWSh" class="btn-tap w-full py-2.5 rounded-xl bg-white/10 text-xs font-bold">Afficher sur TV</button><button id="btnWSp" class="btn-tap w-full py-3.5 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 text-white font-black text-sm">🎡 Tourner !</button></div>`:''}`;
+    }
+
+    function renderRemoteQr(d) {
+      return `<div class="glass rounded-2xl p-4 flex flex-col items-center text-center gap-3">
+        <div class="text-xs font-black uppercase text-cyan-300">QR Code Joueur (${escapeHtml(state.roomCode)})</div>
+        <div class="bg-white p-2 rounded-2xl shadow-lg">${MiniQR.toSVG(getShareUrl('player'), 200, 4)}</div>
+        <div class="flex gap-2 w-full"><button id="btnCopyP" class="btn-tap flex-1 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-xs font-bold">Lien Joueur</button><button id="btnCopyR" class="btn-tap flex-1 py-2.5 rounded-xl bg-purple-500/20 border border-purple-400/40 text-xs font-bold">Lien Régie</button></div>
+        <button id="btnTvQrFull" class="btn-tap w-full py-2.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-bold">Plein écran TV</button>
+      </div>
+      <button id="btnAddP" class="btn-tap w-full py-3.5 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm">➕ Ajouter un joueur (9e / 10e)</button>
+      <div class="glass rounded-2xl p-4 space-y-2">${d.players.map(p=>`<div class="flex justify-between items-center bg-white/5 rounded-xl px-3 py-2"><span class="text-sm font-bold flex items-center gap-2">${p.emoji} ${escapeHtml(p.name)} ${p.connected?'<span class="w-2 h-2 rounded-full bg-emerald-400"></span>':''}</span><button data-dp="${p.id}" class="text-rose-300 text-xs font-bold px-2">🗑</button></div>`).join('')}</div>`;
+    }
+
+    function renderRemoteTv(d) {
+      return `<div class="glass rounded-2xl p-4 grid grid-cols-2 gap-2">
+        <button id="bFxC" class="btn-tap py-3 rounded-xl bg-amber-400/20 text-amber-200 text-xs font-bold">🎉 Confettis</button>
+        <button id="bFxF" class="btn-tap py-3 rounded-xl bg-purple-500/20 text-purple-200 text-xs font-bold">🎆 Feux d'artifice</button>
+        <button id="bPause" class="btn-tap py-3 rounded-xl bg-cyan-500/20 text-cyan-200 text-xs font-bold">⏸ Pause</button>
+        <button id="bCd10" class="btn-tap py-3 rounded-xl bg-white/10 text-xs font-bold">⏱ Décompte 10s</button>
+        <button id="bBoard" class="btn-tap py-3 rounded-xl bg-emerald-500/20 text-emerald-200 text-xs font-bold">📊 Scores</button>
+        <button id="bPod" class="btn-tap py-3 rounded-xl bg-amber-400 text-slate-950 text-xs font-black">🏆 Podium 3D</button>
+      </div>
+      <div class="glass rounded-2xl p-4 space-y-2"><div class="text-xs font-bold uppercase text-slate-400">Historique (${d.history.length})</div>${d.history.slice(0,12).map(h=>`<div class="flex justify-between gap-2 bg-white/5 rounded-xl px-3 py-2 text-xs"><span class="truncate">${escapeHtml(h.summary)}</span><button data-uh="${h.id}" class="text-rose-300 font-bold shrink-0">Annuler</button></div>`).join('')}</div>`;
+    }
+
+    function renderRemoteSettings(d) {
+      return `<div class="glass rounded-2xl p-4 space-y-3">
+        <div class="text-xs font-bold uppercase text-slate-400">URL publique (optionnelle si déjà hébergé)</div>
+        <input id="inpUrl" type="url" value="${escapeHtml(d.publicUrl||'')}" placeholder="https://baracas.tiiny.site/" class="w-full bg-slate-950 border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white"/>
+        <button id="btnSaveUrl" class="btn-tap w-full py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-xs font-bold">Enregistrer URL</button>
+        <div class="pt-2 border-t border-white/10 flex gap-2">
+          <button id="btnExportJson" class="btn-tap flex-1 py-2.5 rounded-xl bg-white/10 text-xs font-bold">💾 Sauvegarder JSON</button>
+          <button id="btnForceRec" class="btn-tap flex-1 py-2.5 rounded-xl bg-emerald-500/20 text-emerald-200 text-xs font-bold">🔄 Reconnecter</button>
+        </div>
+        <button id="btnResetAll" class="btn-tap w-full py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-bold">Remettre tous les scores à 0</button>
+      </div>`;
+    }
+
+    function bindRemoteEvents(d) {
+      const sG = document.getElementById('selG'); if (sG) sG.onchange = () => dispatchHostCmd('SET_GAME', { gameId: sG.value });
+      const bDb = document.getElementById('btnDbl'); if (bDb) bDb.onclick = () => dispatchHostCmd('TOGGLE_DOUBLE');
+      const bUn = document.getElementById('btnUndo'); if (bUn) bUn.onclick = () => dispatchHostCmd('UNDO');
+      document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => dispatchHostCmd('DELTA', { playerId: b.dataset.pid, delta: Number(b.dataset.d) }));
+      document.querySelectorAll('[data-cpid]').forEach(b => b.onclick = () => openModal({
+        title: 'Points personnalisés', html: `<input id="cdV" type="number" placeholder="Ex: 10 ou -3" class="w-full bg-slate-950 border border-white/20 rounded-xl px-3 py-3 text-white font-bold"/>`,
+        actions: [{label:'Annuler'},{label:'Valider',className:'px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-sm',onClick:()=>dispatchHostCmd('DELTA',{playerId:b.dataset.cpid,delta:Number(document.getElementById('cdV').value)})}]
+      }));
+      document.querySelectorAll('[data-rpos]').forEach(s => s.onchange = () => { if (!s.value) delete state.draftRanks[s.dataset.rpos]; else state.draftRanks[s.dataset.rpos]=s.value; });
+      const bAR = document.getElementById('btnApplyRanks'); if (bAR) bAR.onclick = () => { const list = Object.keys(state.draftRanks).sort((a,b)=>a-b).map(k=>state.draftRanks[k]); if (list.length) { dispatchHostCmd('RANKING', { orderedIds: list }); state.draftRanks={}; } };
+      document.querySelectorAll('[data-tbp]').forEach(b => b.onclick = () => { const id=b.dataset.tbp; if (state.teamA.has(id)) state.teamA.delete(id); else state.teamA.add(id); render(); });
+      const bTW = document.getElementById('btnTeamWin'); if (bTW) bTW.onclick = () => { if (state.teamA.size) { dispatchHostCmd('TEAM_WIN', { playerIds: [...state.teamA], pts: state.teamPts }); state.teamA.clear(); } };
+
+      document.querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { state.activeGamePanel=b.dataset.gp; render(); });
+      const bQzS = document.getElementById('btnQzS'); if (bQzS) bQzS.onclick = () => dispatchHostCmd('QUIZ_START', { theme: document.getElementById('qzT').value, count: Number(document.getElementById('qzC').value), timeSec: 15, customQuiz: state.customQuiz });
+      const bQzR = document.getElementById('btnQzR'); if (bQzR) bQzR.onclick = () => dispatchHostCmd('QUIZ_REVEAL');
+      const bQzB = document.getElementById('btnQzB'); if (bQzB) bQzB.onclick = () => dispatchHostCmd('QUIZ_BOARD');
+      const bQzN = document.getElementById('btnQzN'); if (bQzN) bQzN.onclick = () => dispatchHostCmd('QUIZ_NEXT');
+      const bQzI = document.getElementById('btnQzI'); if (bQzI) bQzI.onclick = () => dispatchHostCmd('QUIZ_INJECT');
+      const bBzA = document.getElementById('btnBzA'); if (bBzA) bBzA.onclick = () => dispatchHostCmd('BUZZ_ARM', { pts: state.buzzerPts });
+      const bBzOk = document.getElementById('btnBzOk'); if (bBzOk) bBzOk.onclick = () => dispatchHostCmd('BUZZ_OK');
+      const bBzFl = document.getElementById('btnBzFl'); if (bBzFl) bBzFl.onclick = () => dispatchHostCmd('BUZZ_FAIL');
+      const bBzRs = document.getElementById('btnBzRs'); if (bBzRs) bBzRs.onclick = () => dispatchHostCmd('BUZZ_RESET');
+      const bWhS = document.getElementById('btnWhS'); if (bWhS) bWhS.onclick = () => dispatchHostCmd('WHOS_START', { question: document.getElementById('whQ').value.trim() });
+      const bWhR = document.getElementById('btnWhR'); if (bWhR) bWhR.onclick = () => dispatchHostCmd('WHOS_REVEAL');
+      const bClS = document.getElementById('btnClS'); if (bClS) bClS.onclick = () => dispatchHostCmd('CLOSEST_START');
+      const bClR = document.getElementById('btnClR'); if (bClR) bClR.onclick = () => dispatchHostCmd('CLOSEST_REVEAL');
+      const bImS = document.getElementById('btnImS'); if (bImS) bImS.onclick = () => dispatchHostCmd('IMP_START', { impCount: state.impostorCount, useWhite: state.impostorUseWhite });
+      const bImD = document.getElementById('btnImD'); if (bImD) bImD.onclick = () => dispatchHostCmd('IMP_PHASE', { status: 'debate' });
+      const bImV = document.getElementById('btnImV'); if (bImV) bImV.onclick = () => dispatchHostCmd('IMP_PHASE', { status: 'voting' });
+      const bImR = document.getElementById('btnImR'); if (bImR) bImR.onclick = () => dispatchHostCmd('IMP_PHASE', { status: 'reveal', winner: 'civils' });
+      const bWSh = document.getElementById('btnWSh'); if (bWSh) bWSh.onclick = () => dispatchHostCmd('WHEEL_SHOW');
+      const bWSp = document.getElementById('btnWSp'); if (bWSp) bWSp.onclick = () => dispatchHostCmd('WHEEL_SPIN', { playerId: document.getElementById('wTarget').value || null });
+
+      const bCP = document.getElementById('btnCopyP'); if (bCP) bCP.onclick = () => copyText(getShareUrl('player'), 'Lien Joueur copié !');
+      const bCR = document.getElementById('btnCopyR'); if (bCR) bCR.onclick = () => copyText(getShareUrl('remote'), 'Lien Régie copié !');
+      const bTQ = document.getElementById('btnTvQrFull'); if (bTQ) bTQ.onclick = () => dispatchHostCmd('SET_PHASE', { phase: d.tvPhase==='qr'?'leaderboard':'qr' });
+      const bAP = document.getElementById('btnAddP'); if (bAP) bAP.onclick = () => openModal({
+        title: '➕ Ajouter un joueur',
+        html: `<div class="space-y-2"><input id="npN" placeholder="Prénom" class="w-full bg-slate-950 border border-white/20 rounded-xl px-3 py-2.5 text-white text-sm font-bold"/><select id="npM" class="w-full bg-slate-950 border border-white/20 rounded-xl px-3 py-2 text-xs text-white"><option value="0">Départ : 0 pt</option><option value="avg">Départ : moyenne actuelle</option><option value="min">Départ : score du dernier</option></select></div>`,
+        actions: [{label:'Annuler'},{label:'Ajouter',className:'px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-sm',onClick:()=>{ const n=document.getElementById('npN').value.trim(); if(!n) return false; dispatchHostCmd('ADD_PLAYER',{name:n,mode:document.getElementById('npM').value}); }}]
+      });
+      document.querySelectorAll('[data-dp]').forEach(b => b.onclick = () => dispatchHostCmd('DEL_PLAYER', { playerId: b.dataset.dp }));
+
+      const fxC = document.getElementById('bFxC'); if (fxC) fxC.onclick = () => dispatchHostCmd('FX', { type: 'confetti' });
+      const fxF = document.getElementById('bFxF'); if (fxF) fxF.onclick = () => dispatchHostCmd('FX', { type: 'fireworks' });
+      const bP = document.getElementById('bPause'); if (bP) bP.onclick = () => dispatchHostCmd('SET_PHASE', { phase: 'pause' });
+      const bC = document.getElementById('bCd10'); if (bC) bC.onclick = () => dispatchHostCmd('SET_PHASE', { phase: 'countdown10' });
+      const bB = document.getElementById('bBoard'); if (bB) bB.onclick = () => dispatchHostCmd('SET_PHASE', { phase: 'leaderboard' });
+      const bPd = document.getElementById('bPod'); if (bPd) bPd.onclick = () => dispatchHostCmd('SET_PHASE', { phase: 'podium', fx: 'fireworks' });
+      document.querySelectorAll('[data-uh]').forEach(b => b.onclick = () => dispatchHostCmd('UNDO', { id: b.dataset.uh }));
+
+      const bSU = document.getElementById('btnSaveUrl'); if (bSU) bSU.onclick = () => { dispatchHostCmd('SET_URL', { url: document.getElementById('inpUrl').value.trim() }); showToast('URL enregistrée !','success'); };
+      const bExp = document.getElementById('btnExportJson'); if (bExp) bExp.onclick = () => {
+        const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `baracas2027_${state.roomCode}.json`; a.click();
+      };
+      const bFR = document.getElementById('btnForceRec'); if (bFR) bFR.onclick = () => connectNetwork();
+      const bRA = document.getElementById('btnResetAll'); if (bRA) bRA.onclick = () => dispatchHostCmd('RESET_SCORES');
+    }
+
+    function render() {
+      if (state.screen === 'lobby') renderLobby();
+      else if (state.screen === 'tv') renderTV();
+      else if (state.screen === 'remote') renderRemote();
+      else renderPlayer();
+    }
+
+    render();
+    if (state.screen !== 'lobby') connectNetwork();
+  </script>
+</body>
+</html>
